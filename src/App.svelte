@@ -39,6 +39,8 @@
     { id: 'rewards', label: 'Нагороди' },
     { id: 'settings', label: 'Налаштування' },
   ];
+  const DROPS_DIRECTORY_URL =
+    'https://www.twitch.tv/directory/category/world-of-tanks?tl=DropsEnabled';
   let view = $state<View>('home');
   let showStreamForm = $state(false);
   let editingStream = $state<StreamRow | null>(null);
@@ -250,10 +252,40 @@
     }
   }
 
+  function isDropsDirectoryUrl(url: string): boolean {
+    try {
+      const value = new URL(url);
+      const expected = new URL(DROPS_DIRECTORY_URL);
+      return (
+        value.protocol === expected.protocol &&
+        value.hostname === expected.hostname &&
+        value.pathname === expected.pathname &&
+        value.searchParams.get('tl') === expected.searchParams.get('tl')
+      );
+    } catch {
+      return url === DROPS_DIRECTORY_URL;
+    }
+  }
+
   async function openLink(url: string | null | undefined) {
     if (!url) return;
+    let target = url;
+
+    if (isDropsDirectoryUrl(url)) {
+      try {
+        const liveUrl = await api.resolveDropsStream();
+        if (liveUrl) {
+          target = liveUrl;
+        } else {
+          pushToast('Активний drops-стрим не знайдено — відкрито каталог.', 'warn');
+        }
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : String(err), 'warn');
+      }
+    }
+
     try {
-      await api.openUrl(url);
+      await api.openUrl(target);
     } catch (err) {
       pushToast(err instanceof Error ? err.message : String(err), 'error');
     }
@@ -384,12 +416,6 @@
 
   async function openStream(stream: StreamRow) {
     await openLink(stream.custom_url || settings.stream_url);
-    try {
-      await recordEvent(stream.id, 'opened');
-      await reload();
-    } catch (err) {
-      pushToast(err instanceof Error ? err.message : String(err), 'error');
-    }
   }
 
   function openNewStream() {
@@ -449,9 +475,17 @@
         // Подія трею недоступна у режимі розробки в браузері.
       });
 
+    const wakeHandler = () => {
+      void processSchedule();
+    };
+    document.addEventListener('visibilitychange', wakeHandler);
+    window.addEventListener('focus', wakeHandler);
+
     void reload().then(() => processSchedule());
 
     return () => {
+      document.removeEventListener('visibilitychange', wakeHandler);
+      window.removeEventListener('focus', wakeHandler);
       window.clearInterval(clockTimer);
       window.clearInterval(scheduleTimer);
       window.clearInterval(tokenTimer);

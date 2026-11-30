@@ -7,9 +7,17 @@ import {
 } from '@tauri-apps/plugin-notification';
 import type { SoundKind } from './types';
 
+let dropsCache: { url: string | null; at: number } | null = null;
+
 // The only place that knows Rust command names.
 export const api = {
   openUrl: (url: string) => invoke<void>('open_url', { url }),
+  resolveDropsStream: async (): Promise<string | null> => {
+    if (dropsCache && Date.now() - dropsCache.at < 30_000) return dropsCache.url;
+    const url = await invoke<string | null>('resolve_drops_stream');
+    dropsCache = { url, at: Date.now() };
+    return url;
+  },
   playSound: (kind: SoundKind) => invoke<void>('play_sound', { kind }),
   showWindow: () => invoke<void>('show_window'),
   hideWindow: () => invoke<void>('hide_window'),

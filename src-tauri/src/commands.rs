@@ -71,6 +71,87 @@ pub fn open_url(app: AppHandle, url: String) -> Result<(), String> {
         .map_err(|e| format!("не удалось открыть браузер: {e}"))
 }
 
+const TWITCH_GQL_URL: &str = "https://gql.twitch.tv/gql";
+const TWITCH_CLIENT_ID: &str = "kimne78kx3ncx6brgo4mv6wki5h1ko";
+const DIRECTORY_QUERY_HASH: &str =
+    "86bcceb4e8b1a51256ff8eed8bd8aae4acacf80d737efe904f84f3aeadf8cafd";
+
+/// Первый live-канал из каталога World of Tanks с фильтром DropsEnabled.
+#[tauri::command]
+pub async fn resolve_drops_stream() -> Result<Option<String>, String> {
+    let payload = serde_json::json!([{
+        "operationName": "DirectoryPage_Game",
+        "variables": {
+            "imageWidth": 50,
+            "slug": "world-of-tanks",
+            "options": {
+                "sort": "RELEVANCE",
+                "recommendationsContext": { "platform": "web" },
+                "requestID": "JIRA-VXP-2397",
+                "freeformTags": ["DropsEnabled"],
+                "tags": [],
+                "broadcasterLanguages": [],
+                "systemFilters": []
+            },
+            "sortTypeIsRecency": false,
+            "limit": 30,
+            "includeCostreaming": true
+        },
+        "extensions": {
+            "persistedQuery": {
+                "version": 1,
+                "sha256Hash": DIRECTORY_QUERY_HASH
+            }
+        }
+    }]);
+
+    let response = reqwest::Client::new()
+        .post(TWITCH_GQL_URL)
+        .header("Client-Id", TWITCH_CLIENT_ID)
+        .header("Content-Type", "text/plain;charset=UTF-8")
+        .header("Referer", "https://www.twitch.tv/")
+        .header(
+            "User-Agent",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/152.0.0.0 Safari/537.36",
+        )
+        .body(payload.to_string())
+        .send()
+        .await
+        .map_err(|e| format!("не удалось получить список drops-стримов: {e}"))?;
+
+    if !response.status().is_success() {
+        return Err(format!(
+            "Twitch вернул ошибку {}: {}",
+            response.status().as_u16(),
+            response.status()
+        ));
+    }
+
+    let body: serde_json::Value = response
+        .json()
+        .await
+        .map_err(|e| format!("не удалось разобрать ответ Twitch: {e}"))?;
+
+    for item in body.as_array().into_iter().flatten() {
+        if item["extensions"]["operationName"] != "DirectoryPage_Game" {
+            continue;
+        }
+        for edge in item["data"]["game"]["streams"]["edges"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            if let Some(login) = edge["node"]["broadcaster"]["login"].as_str() {
+                if !login.is_empty() {
+                    return Ok(Some(format!("https://www.twitch.tv/{login}")));
+                }
+            }
+        }
+    }
+
+    Ok(None)
+}
+
 #[tauri::command]
 pub fn play_sound(app: AppHandle, kind: String) -> Result<(), String> {
     sound::play(&app, &kind)

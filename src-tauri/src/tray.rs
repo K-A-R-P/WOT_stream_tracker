@@ -7,11 +7,11 @@ use tauri::{
 use crate::commands;
 
 pub fn init(app: &AppHandle) -> tauri::Result<()> {
-    let toggle = MenuItem::with_id(app, "toggle", "Открыть / свернуть", true, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "settings", "Настройки", true, None::<&str>)?;
-    let sounds = MenuItem::with_id(app, "sounds", "Папка со звуками", true, None::<&str>)?;
+    let toggle = MenuItem::with_id(app, "toggle", "Відкрити / згорнути", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "Налаштування", true, None::<&str>)?;
+    let sounds = MenuItem::with_id(app, "sounds", "Звуки", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Вийти", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&toggle, &settings, &sounds, &separator, &quit])?;
 
     let mut builder = TrayIconBuilder::new()

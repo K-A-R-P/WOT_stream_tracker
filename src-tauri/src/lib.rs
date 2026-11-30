@@ -62,6 +62,7 @@ pub fn run() {
             commands::quit_app,
             commands::set_minimize_to_tray,
             commands::open_url,
+            commands::resolve_drops_stream,
             commands::play_sound,
             commands::open_sounds_dir,
         ])
