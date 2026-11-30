@@ -1,0 +1,127 @@
+/* Екрани замість модалок: Розклад, Нагороди, Налаштування + бокова панель. Підключається після theme.css. */
+
+.shell.fixed { height: 100vh; min-height: 0; }
+.shell.fixed .dock { flex: 0 0 auto; }
+
+.brand-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dock button { transition: color .15s, background .15s; }
+.dock button:not(.on):hover { color: #fff; background: rgba(255,255,255,.06); }
+.dock .sep { width: 1px; margin: 5px 6px; background: rgba(232,184,75,.22); }
+
+.scroll { scrollbar-width: thin; scrollbar-color: rgba(232,184,75,.4) transparent; }
+
+/* ---------- каркас екрана ---------- */
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.view-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-left: 16px; border-left: 3px solid #e8b84b; }
+.view-head h2 { margin: 0; font-size: 32px; font-weight: 400; line-height: 1; }
+.view-head .meta { margin: 6px 0 0; }
+.view-body { flex: 1; min-height: 0; overflow: auto; padding: 20px; }
+.panel { min-height: 0; background: rgba(8,11,16,.68); border: 1px solid rgba(255,255,255,.08); border-left-color: rgba(232,184,75,.3); backdrop-filter: blur(8px); }
+
+.cta.sm { margin-top: 0; padding: 8px 15px; }
+.link-btn { background: none; border: 0; padding: 0; color: #e8b84b; font: 800 11px "Segoe UI", sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; border-bottom: 1px solid rgba(232,184,75,.45); }
+.ibtn { min-width: 30px; height: 30px; padding: 0 8px; display: inline-grid; place-items: center; border: 1px solid rgba(255,255,255,.16); background: transparent; color: rgba(243,245,248,.8); font: 800 10px "Segoe UI", sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; transition: all .15s; }
+.ibtn:hover { color: #e8b84b; border-color: rgba(232,184,75,.6); background: rgba(232,184,75,.08); }
+.ibtn.armed { background: #ff6b6b; border-color: #ff6b6b; color: #15171c; }
+
+/* ---------- Розклад ---------- */
+.sched { flex: 1; min-height: 0; display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; }
+.cal { align-self: start; padding: 16px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.cal-title { font-size: 16px; letter-spacing: .06em; text-transform: capitalize; }
+.cal-nav { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid rgba(232,184,75,.3); background: transparent; color: #e8b84b; cursor: pointer; }
+.cal-nav:hover { background: rgba(232,184,75,.12); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-wd { text-align: center; padding: 2px 0 5px; color: rgba(243,245,248,.4); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; }
+.cal-day { position: relative; height: 38px; border: 1px solid transparent; background: rgba(255,255,255,.03); color: rgba(243,245,248,.34); font: 700 12px "Segoe UI", sans-serif; cursor: default; padding: 0; }
+.cal-day.empty-day { background: none; }
+.cal-day.has { color: #f3f5f8; background: rgba(232,184,75,.1); border-color: rgba(232,184,75,.3); cursor: pointer; }
+.cal-day.has:hover { background: rgba(232,184,75,.22); }
+.cal-day.cont { color: #d6c4ff; background: rgba(154,99,255,.12); border-color: rgba(154,99,255,.32); cursor: default; }
+.cal-day.today { box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); }
+.cal-day.sel { background: #e8b84b; color: #15171c; border-color: #e8b84b; }
+.cal-dot { position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; transform: translateX(-50%); }
+.cal-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+.cal-legend { color: rgba(243,245,248,.5); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.cal-legend i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin: 0 4px 1px 8px; }
+
+.list-panel { display: flex; flex-direction: column; }
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.list-head .title { flex: 1; gap: 12px; justify-content: flex-start; }
+.chip-x { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid rgba(232,184,75,.45); background: rgba(232,184,75,.1); color: #e8b84b; font: 800 10px "Segoe UI", sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+.list-scroll { flex: 1; min-height: 0; overflow: auto; padding: 4px 18px 16px; }
+.list-foot { padding: 9px 18px; border-top: 1px solid rgba(255,255,255,.07); color: rgba(243,245,248,.38); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+.group-cap { margin: 16px 0 8px; color: rgba(243,245,248,.45); font-size: 10px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+.srows { display: flex; flex-direction: column; gap: 6px; }
+
+.srow { display: grid; grid-template-columns: 184px minmax(0, 1fr) auto auto; gap: 16px; align-items: center; padding: 11px 14px; border-left: 3px solid rgba(255,255,255,.16); background: rgba(255,255,255,.03); transition: background .15s; }
+.srow:hover { background: rgba(255,255,255,.055); }
+.srow.next { border-left-color: #e8b84b; background: rgba(232,184,75,.07); }
+.srow.live { border-left-color: #ff6b3d; background: rgba(255,107,61,.09); }
+.srow.done { border-left-color: #4ec9a3; opacity: .68; }
+.srow-when b { display: block; font: 800 12px "Segoe UI", sans-serif; letter-spacing: .14em; color: #f3f5f8; }
+.row-date { font: 800 12px "Segoe UI", sans-serif; letter-spacing: .14em; color: #f3f5f8; }
+.badge.row-hours { display: inline-flex; align-items: center; height: auto; margin-left: 6px; padding: 2px 5px; border: 1px solid rgba(232,184,75,.28); border-radius: 4px; background: rgba(232,184,75,.1); color: #e8b84b; font: 800 9px "Segoe UI", sans-serif; letter-spacing: .02em; text-transform: none; }
+.srow-when > span { font-family: Impact, "Segoe UI", sans-serif; font-size: 20px; letter-spacing: .06em; color: #e8b84b; }
+.srow .badges { margin-top: 0; gap: 7px; }
+.srow .badges .badge { height: 26px; font-size: 12px; }
+.srow .badge-time { width: 78px; }
+.srow .badge-mile-time { width: 70px; }
+.srow .badge-token { min-width: 66px; }
+.srow-extra { display: flex; align-items: center; gap: 9px; margin-top: 7px; }
+.srow-extra .badge { height: 22px !important; width: 78px; font-size: 11px !important; }
+.srow-note { margin-top: 6px; color: rgba(243,245,248,.55); font-size: 12px; }
+.srow-actions { display: flex; gap: 5px; }
+
+.pill { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border: 1px solid; font: 800 10px "Segoe UI", sans-serif; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.pill.live { background: #ff6b3d; border-color: #ff6b3d; color: #15171c; transform: skewX(-8deg); }
+.pill.ok { color: #a9e7d3; border-color: rgba(78,201,163,.4); background: rgba(78,201,163,.1); }
+.pill.wait { color: rgba(243,245,248,.7); border-color: rgba(255,255,255,.2); }
+.pill.warn { color: #f3d38a; border-color: rgba(232,184,75,.4); background: rgba(232,184,75,.1); }
+
+/* ---------- Нагороди ---------- */
+.seg { display: flex; border: 1px solid rgba(232,184,75,.3); }
+.seg button { padding: 8px 16px; border: 0; background: transparent; color: rgba(243,245,248,.7); font: 800 11px "Segoe UI", sans-serif; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.seg button.on { background: #e8b84b; color: #15171c; }
+.rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.rgrid .shot { flex: none; }
+.rgrid .sh-img { height: 110px; }
+.shot.unlocked { border-color: rgba(232,184,75,.55); box-shadow: 0 0 22px rgba(232,184,75,.12), 0 14px 34px rgba(0,0,0,.28); }
+.unlocked-tag { float: left; color: #e8b84b; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+
+/* ---------- Налаштування ---------- */
+.set { flex: 1; min-height: 0; display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 20px; }
+.set-nav { align-self: start; padding: 6px 0; }
+.set-nav button { display: block; width: 100%; padding: 13px 18px; border: 0; border-left: 3px solid transparent; background: none; color: rgba(243,245,248,.65); text-align: left; font: 800 11px "Segoe UI", sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+.set-nav button:hover { color: #fff; background: rgba(255,255,255,.04); }
+.set-nav button.on { color: #e8b84b; border-left-color: #e8b84b; background: rgba(232,184,75,.08); }
+.set-body { overflow: auto; padding: 22px 26px; max-width: 760px; }
+.set-title { margin: 0 0 14px; color: #e8b84b; font: 800 11px "Segoe UI", sans-serif; letter-spacing: .2em; text-transform: uppercase; }
+
+/* ---------- Бокова панель (замість модалки форми) ---------- */
+.drawer-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(3,5,8,.62); backdrop-filter: blur(3px); }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 51; width: min(520px, 100%); display: flex; flex-direction: column; background: rgba(9,12,17,.96); border-left: 1px solid rgba(232,184,75,.4); box-shadow: -24px 0 60px rgba(0,0,0,.5); }
+.drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 38px 22px 16px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.drawer-kicker { color: #e8b84b; font: 800 10px "Segoe UI", sans-serif; letter-spacing: .22em; text-transform: uppercase; }
+.drawer-title { margin: 6px 0 0; font-size: 26px; font-weight: 400; line-height: 1; }
+.drawer-body { flex: 1; overflow: auto; padding: 20px 22px; }
+.drawer-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px 38px; border-top: 1px solid rgba(255,255,255,.08); }
+
+/* ---------- Єдиний «ефірний» вигляд старих контролів усередині екранів ---------- */
+.view .input, .view .select, .drawer .input, .drawer .select { border-radius: 0; background: rgba(5,8,12,.7); border-color: rgba(255,255,255,.14); }
+.view .input:focus, .view .select:focus, .drawer .input:focus, .drawer .select:focus { border-color: #e8b84b; outline: none; }
+.view .btn, .drawer .btn, .view .icon-btn, .drawer .icon-btn { border-radius: 0; font-weight: 800; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.view .btn.primary, .drawer .btn.primary { background: #e8b84b; border-color: #e8b84b; color: #15171c; }
+.view .btn.primary:hover, .drawer .btn.primary:hover { background: #f4c75f; }
+.view .btn.ghost, .drawer .btn.ghost { background: transparent; border-color: rgba(255,255,255,.2); }
+.view .btn.ghost:hover, .drawer .btn.ghost:hover { border-color: rgba(232,184,75,.6); color: #e8b84b; }
+.view .editor-item, .drawer .editor-item, .drawer .milestone-row { border-radius: 0; border-color: rgba(255,255,255,.08); }
+.view .field label, .drawer .field label, .drawer .field .field-label { color: rgba(243,245,248,.55); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+.view .switch-row, .drawer .switch-row { border-bottom-color: rgba(255,255,255,.07); }
+
+@media (max-width: 1100px) {
+  .sched { grid-template-columns: 1fr; overflow: auto; }
+  .set { grid-template-columns: 1fr; overflow: auto; }
+  .srow { grid-template-columns: 1fr auto; }
+  .srow-info { grid-column: 1 / -1; order: 3; }
+}

@@ -1,0 +1,364 @@
+<script lang="ts">
+  import Icon from './Icon.svelte';
+  import { DEFAULT_TOKEN_ICON, deleteStream, setWatched } from './db';
+  import { formatDate, formatTime, parseLocal } from './format';
+  import type { StreamRow, TokenType } from './types';
+
+  interface Props {
+    streams: StreamRow[];
+    tokenTypes: TokenType[];
+    hidePast: boolean;
+    now: number;
+    onedit: (stream: StreamRow) => void;
+    onadd: () => void;
+    onchanged: () => Promise<void> | void;
+    onmessage: (text: string, kind?: 'success' | 'warn' | 'error') => void;
+  }
+
+  let { streams, tokenTypes, hidePast, now, onedit, onadd, onchanged, onmessage }: Props = $props();
+
+  const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+
+  function dayKey(ms: number): string {
+    const d = new Date(ms);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  const startOf = (s: StreamRow) => parseLocal(s.starts_at);
+  const finishOf = (s: StreamRow) => {
+    const explicit = s.ends_at ? parseLocal(s.ends_at) : Number.NaN;
+    return Number.isFinite(explicit)
+      ? explicit
+      : startOf(s) + s.watch_minutes * 60_000;
+  };
+  const isLive = (s: StreamRow) => now >= startOf(s) && now <= finishOf(s);
+  const isPast = (s: StreamRow) => finishOf(s) < now;
+
+  const tokenById = $derived(new Map(tokenTypes.map((type) => [type.id, type])));
+  const tokenSrc = (id: number) => tokenById.get(id)?.icon || DEFAULT_TOKEN_ICON;
+  const streamHours = (s: StreamRow) => {
+    const finish = finishOf(s);
+    const start = startOf(s);
+    if (!Number.isFinite(start) || !Number.isFinite(finish)) return 0;
+    return Math.max(1, Math.round((finish - start) / 3_600_000));
+  };
+  const tokenMilestones = (s: StreamRow) =>
+    s.rewards.filter((r) => r.kind === 'tokens').sort((a, b) => a.watch_minutes - b.watch_minutes);
+  const rewardMilestones = (s: StreamRow) =>
+    s.rewards.filter((r) => r.kind !== 'tokens').sort((a, b) => a.watch_minutes - b.watch_minutes);
+
+  let selectedDate = $state<string | null>(null);
+  const initial = new Date();
+  let monthIndex = $state(initial.getFullYear() * 12 + initial.getMonth());
+  let confirmId = $state<number | null>(null);
+  let confirmTimer: number | undefined;
+
+  const todayKey = $derived(dayKey(now));
+
+  // Календар показує ті ж стрими, що й список: якщо минулі приховано — їх немає і в календарі.
+  const calendarStreams = $derived(hidePast ? streams.filter((s) => !isPast(s)) : streams);
+
+  const cal = $derived.by(() => {
+    const year = Math.floor(monthIndex / 12);
+    const month = monthIndex % 12;
+    const first = new Date(year, month, 1);
+    const days = new Date(year, month + 1, 0).getDate();
+    const offset = (first.getDay() + 6) % 7;
+    const byDate = new Map<string, StreamRow[]>();
+    const ongoingByDate = new Map<string, StreamRow[]>();
+    for (const s of calendarStreams) {
+      const key = s.starts_at.slice(0, 10);
+      const list = byDate.get(key) ?? [];
+      list.push(s);
+      byDate.set(key, list);
+
+      const start = startOf(s);
+      const finish = finishOf(s);
+      if (!Number.isFinite(start) || !Number.isFinite(finish) || finish <= start) continue;
+      const cursor = new Date(start);
+      cursor.setHours(0, 0, 0, 0);
+      cursor.setDate(cursor.getDate() + 1);
+      const last = new Date(finish);
+      last.setHours(0, 0, 0, 0);
+      let guard = 0;
+      while (cursor <= last && guard < 400) {
+        const day = dayKey(cursor.getTime());
+        const ongoing = ongoingByDate.get(day) ?? [];
+        ongoing.push(s);
+        ongoingByDate.set(day, ongoing);
+        cursor.setDate(cursor.getDate() + 1);
+        guard += 1;
+      }
+    }
+    const cells: Array<{
+      key: string;
+      day: number | null;
+      streams: StreamRow[];
+      ongoing: StreamRow[];
+    }> = [];
+    for (let i = 0; i < offset; i++) {
+      cells.push({ key: `pad-${i}`, day: null, streams: [], ongoing: [] });
+    }
+    for (let day = 1; day <= days; day++) {
+      const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      cells.push({
+        key,
+        day,
+        streams: byDate.get(key) ?? [],
+        ongoing: byDate.get(key)?.length ? [] : ongoingByDate.get(key) ?? [],
+      });
+    }
+    while (cells.length % 7 !== 0) {
+      cells.push({ key: `tail-${cells.length}`, day: null, streams: [], ongoing: [] });
+    }
+    return { cells, label: first.toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' }) };
+  });
+
+  const filtered = $derived(
+    selectedDate ? streams.filter((s) => s.starts_at.slice(0, 10) === selectedDate) : streams,
+  );
+  const upcoming = $derived(filtered.filter((s) => !isPast(s)).sort((a, b) => startOf(a) - startOf(b)));
+  const past = $derived(
+    hidePast ? [] : filtered.filter(isPast).sort((a, b) => startOf(b) - startOf(a)),
+  );
+  const total = $derived(upcoming.length + past.length);
+  const nextId = $derived(upcoming[0]?.id ?? null);
+
+  function jumpToday() {
+    const d = new Date();
+    monthIndex = d.getFullYear() * 12 + d.getMonth();
+  }
+
+  function pickDay(key: string) {
+    selectedDate = selectedDate === key ? null : key;
+  }
+
+  async function toggleWatched(stream: StreamRow) {
+    try {
+      if (stream.watched) {
+        await setWatched(stream.id, false, 'manual', 0);
+        onmessage('Позначку перегляду знято.');
+      } else {
+        const raw = window.prompt(
+          'Скільки хвилин переглянуто?',
+          String(stream.watched_minutes || stream.watch_minutes),
+        );
+        if (raw === null) return;
+        const minutes = Math.max(0, Number(raw) || 0);
+        await setWatched(stream.id, true, 'manual', minutes);
+        onmessage(`Стрим позначено як переглянутий: ${minutes} хв.`);
+      }
+      await onchanged();
+    } catch (err) {
+      onmessage(err instanceof Error ? err.message : String(err), 'error');
+    }
+  }
+
+  async function removeStream(stream: StreamRow) {
+    if (confirmId !== stream.id) {
+      confirmId = stream.id;
+      window.clearTimeout(confirmTimer);
+      confirmTimer = window.setTimeout(() => (confirmId = null), 3000);
+      return;
+    }
+    window.clearTimeout(confirmTimer);
+    confirmId = null;
+    try {
+      await deleteStream(stream.id);
+      await onchanged();
+      onmessage('Стрим видалено.');
+    } catch (err) {
+      onmessage(err instanceof Error ? err.message : String(err), 'error');
+    }
+  }
+</script>
+
+{#snippet row(stream: StreamRow)}
+  {@const live = isLive(stream)}
+  <article class="srow" class:live class:done={stream.watched && !live} class:next={stream.id === nextId && !live}>
+    <div class="srow-when">
+      <b>
+        <span class="row-date">{formatDate(stream.starts_at)}</span>
+        {#if stream.ends_at}<span class="badge row-hours">{streamHours(stream)} год</span>{/if}
+      </b>
+      <span>{formatTime(stream.starts_at)}</span>
+    </div>
+
+    <div class="srow-info">
+      <div class="badges">
+        <span class="badge badge-time">{stream.watch_minutes} ХВ</span>
+        {#each stream.tokens as token (token.token_type_id)}
+          <span class="badge badge-token">
+            <img src={tokenSrc(token.token_type_id)} alt="" />
+            {token.amount}
+          </span>
+        {/each}
+        {#each tokenMilestones(stream) as milestone (milestone.id)}
+          <span class="badge badge-mile-time">{milestone.watch_minutes} ХВ</span>
+          <span class="badge badge-token">
+            <img src={tokenSrc(stream.tokens[0]?.token_type_id ?? 0)} alt="" />
+            {milestone.amount}
+          </span>
+        {/each}
+      </div>
+      {#if rewardMilestones(stream).length}
+        <div class="srow-extra">
+          <span class="badge badge-extra">{rewardMilestones(stream)[0].watch_minutes} ХВ</span>
+          <span class="extra-text">{rewardMilestones(stream).map((r) => r.name).join(' · ')}</span>
+        </div>
+      {/if}
+      {#if stream.note}<div class="srow-note">{stream.note}</div>{/if}
+    </div>
+
+    <div class="srow-state">
+      {#if live}
+        <span class="pill live">В ефірі</span>
+      {:else if stream.watched}
+        <span class="pill ok"><Icon name="check" size={11} /> Переглянуто</span>
+      {:else if isPast(stream)}
+        <span class="pill warn">Не відмічено</span>
+      {:else}
+        <span class="pill wait">Очікує</span>
+      {/if}
+    </div>
+
+    <div class="srow-actions">
+      {#if startOf(stream) <= now}
+        <button
+          class="ibtn"
+          type="button"
+          title={stream.watched ? 'Зняти позначку' : 'Позначити переглянутим'}
+          onclick={() => void toggleWatched(stream)}
+        >
+          <Icon name={stream.watched ? 'refresh' : 'check'} size={14} />
+        </button>
+      {/if}
+      <button class="ibtn" type="button" title="Редагувати" onclick={() => onedit(stream)}>
+        <Icon name="pencil" size={14} />
+      </button>
+      <button
+        class="ibtn"
+        class:armed={confirmId === stream.id}
+        type="button"
+        title="Видалити"
+        onclick={() => void removeStream(stream)}
+      >
+        {#if confirmId === stream.id}Точно?{:else}<Icon name="trash" size={14} />{/if}
+      </button>
+    </div>
+  </article>
+{/snippet}
+
+<div class="view-head">
+  <div>
+    <h2 class="display">Розклад</h2>
+    <p class="meta">Календар і повний список стримів</p>
+  </div>
+  <button class="cta sm" type="button" onclick={onadd}><span>+ Додати стрим</span></button>
+</div>
+
+<div class="sched">
+  <aside class="panel cal">
+    <div class="cal-head">
+      <button class="cal-nav" type="button" title="Попередній місяць" onclick={() => (monthIndex -= 1)}>
+        <span class="rotate-left"><Icon name="chevron" size={14} /></span>
+      </button>
+      <div class="cal-title display">{cal.label}</div>
+      <button class="cal-nav" type="button" title="Наступний місяць" onclick={() => (monthIndex += 1)}>
+        <Icon name="chevron" size={14} />
+      </button>
+    </div>
+
+    <div class="cal-grid">
+      {#each weekdays as weekday}
+        <div class="cal-wd">{weekday}</div>
+      {/each}
+      {#each cal.cells as cell (cell.key)}
+        {#if cell.day === null}
+          <div class="cal-day empty-day"></div>
+        {:else}
+          <button
+            class="cal-day"
+            class:has={cell.streams.length > 0}
+            class:cont={cell.streams.length === 0 && cell.ongoing.length > 0}
+            class:sel={cell.key === selectedDate}
+            class:today={cell.key === todayKey}
+            type="button"
+            disabled={cell.streams.length === 0}
+            title={cell.streams.length
+              ? `Початок: ${cell.streams.map((s) => formatTime(s.starts_at)).join(', ')}`
+              : cell.ongoing.length
+                ? 'Триває стрим з попереднього дня'
+                : ''}
+            onclick={() => pickDay(cell.key)}
+          >
+            {cell.day}
+            {#if cell.streams.length > 0}
+              <i
+                class="cal-dot"
+                style={`background:${cell.key === selectedDate ? '#15171c' : cell.streams.some((s) => !s.watched) ? '#e8b84b' : '#4ec9a3'}`}
+              ></i>
+            {:else if cell.ongoing.length > 0}
+              <i class="cal-dot" style="background:#9a63ff"></i>
+            {/if}
+          </button>
+        {/if}
+      {/each}
+    </div>
+
+    <div class="cal-foot">
+      <button class="link-btn" type="button" onclick={jumpToday}>Сьогодні</button>
+      <span class="cal-legend"><i style="background:#e8b84b"></i> старт <i style="background:#9a63ff"></i> триває <i style="background:#4ec9a3"></i> готово</span>
+    </div>
+  </aside>
+
+  <section class="panel list-panel">
+    <div class="list-head">
+      <div class="title" style="margin: 0">
+        <span class="name">{selectedDate ? `Стрими · ${formatDate(selectedDate)}` : 'Усі стрими'}</span>
+        <span class="count">{total}</span>
+      </div>
+      {#if selectedDate}
+        <button class="chip-x" type="button" onclick={() => (selectedDate = null)}>
+          Скинути дату <Icon name="close" size={11} />
+        </button>
+      {/if}
+    </div>
+
+    <div class="list-scroll scroll">
+      {#if upcoming.length}
+        <div class="group-cap">Найближчі</div>
+        <div class="srows">
+          {#each upcoming as stream (stream.id)}
+            {@render row(stream)}
+          {/each}
+        </div>
+      {/if}
+
+      {#if past.length}
+        <div class="group-cap">Минулі</div>
+        <div class="srows">
+          {#each past as stream (stream.id)}
+            {@render row(stream)}
+          {/each}
+        </div>
+      {/if}
+
+      {#if !total}
+        <div class="empty" style="padding: 40px 0">
+          {#if selectedDate}
+            На цю дату стримів немає.
+          {:else if hidePast && streams.length}
+            Майбутніх стримів немає. Минулі приховано в налаштуваннях.
+          {:else}
+            Розклад порожній — додайте перший стрим.
+          {/if}
+        </div>
+      {/if}
+    </div>
+
+    {#if hidePast}
+      <div class="list-foot">Минулі стрими приховано · змінюється в налаштуваннях</div>
+    {/if}
+  </section>
+</div>

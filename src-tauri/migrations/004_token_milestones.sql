@@ -1,0 +1,5 @@
+ALTER TABLE stream_rewards
+ADD COLUMN kind TEXT NOT NULL DEFAULT 'reward';
+
+ALTER TABLE stream_rewards
+ADD COLUMN amount INTEGER NOT NULL DEFAULT 0;

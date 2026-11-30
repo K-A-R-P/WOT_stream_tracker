@@ -1,0 +1,32 @@
+import { invoke } from '@tauri-apps/api/core';
+import { disable, enable } from '@tauri-apps/plugin-autostart';
+import {
+  isPermissionGranted,
+  requestPermission,
+  sendNotification,
+} from '@tauri-apps/plugin-notification';
+import type { SoundKind } from './types';
+
+// The only place that knows Rust command names.
+export const api = {
+  openUrl: (url: string) => invoke<void>('open_url', { url }),
+  playSound: (kind: SoundKind) => invoke<void>('play_sound', { kind }),
+  showWindow: () => invoke<void>('show_window'),
+  hideWindow: () => invoke<void>('hide_window'),
+  toggleWindow: () => invoke<void>('toggle_window'),
+  quit: () => invoke<void>('quit_app'),
+  setMinimizeToTray: (enabled: boolean) =>
+    invoke<void>('set_minimize_to_tray', { enabled }),
+  openSoundsDir: () => invoke<void>('open_sounds_dir'),
+  enableAutostart: () => enable(),
+  disableAutostart: () => disable(),
+  notify: async (title: string, body: string) => {
+    let granted = await isPermissionGranted();
+    if (!granted) {
+      granted = (await requestPermission()) === 'granted';
+    }
+    if (granted) {
+      await sendNotification({ title, body });
+    }
+  },
+};

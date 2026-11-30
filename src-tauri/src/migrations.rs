@@ -1,0 +1,38 @@
+use tauri_plugin_sql::{Migration, MigrationKind};
+
+pub const DB_URL: &str = "sqlite:wot_stream.db";
+
+pub fn all() -> Vec<Migration> {
+    vec![
+        Migration {
+            version: 1,
+            description: "initial schema for streams, token types and rewards",
+            sql: include_str!("../migrations/001_init.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 2,
+            description: "per-stream milestone rewards and PNG token icons",
+            sql: include_str!("../migrations/002_stream_rewards.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 3,
+            description: "reward images and icon upload",
+            sql: include_str!("../migrations/003_reward_images.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 4,
+            description: "token milestones per stream",
+            sql: include_str!("../migrations/004_token_milestones.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 5,
+            description: "watched minutes, expiring rewards, multi-day streams and autostart",
+            sql: include_str!("../migrations/005_milestones.sql"),
+            kind: MigrationKind::Up,
+        },
+    ]
+}

@@ -1,0 +1,728 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { listen } from '@tauri-apps/api/event';
+  import { fly } from 'svelte/transition';
+  import Icon from './lib/Icon.svelte';
+  import RewardsView from './lib/RewardsView.svelte';
+  import ScheduleView from './lib/ScheduleView.svelte';
+  import SettingsView from './lib/SettingsView.svelte';
+  import StreamForm from './lib/StreamForm.svelte';
+  import { api } from './lib/api';
+  import {
+    DEFAULT_SETTINGS,
+    DEFAULT_TOKEN_ICON,
+    loadSnapshot,
+    recordDailyOpen,
+    recordEvent,
+    recordMilestoneEvent,
+    saveStream,
+    setWatched,
+  } from './lib/db';
+  import { formatCountdown, formatDate, formatTime, parseLocal } from './lib/format';
+  import type { Snapshot, StreamInput, StreamRow } from './lib/types';
+
+  type ToastKind = 'success' | 'warn' | 'error';
+  interface Toast {
+    id: number;
+    kind: ToastKind;
+    text: string;
+  }
+
+  let snapshot = $state<Snapshot | null>(null);
+  let loading = $state(true);
+  let error = $state('');
+  let now = $state(Date.now());
+  type View = 'home' | 'schedule' | 'rewards' | 'settings';
+  const NAV: Array<{ id: View; label: string }> = [
+    { id: 'home', label: 'Головна' },
+    { id: 'schedule', label: 'Розклад' },
+    { id: 'rewards', label: 'Нагороди' },
+    { id: 'settings', label: 'Налаштування' },
+  ];
+  let view = $state<View>('home');
+  let showStreamForm = $state(false);
+  let editingStream = $state<StreamRow | null>(null);
+  let toasts = $state<Toast[]>([]);
+  let rewardStep = $state(0);
+  let rewardPaused = $state(false);
+  let rewardNoTransition = $state(false);
+  let filmWidth = $state(400);
+  let upcomingStep = $state(0);
+  let upcomingNoTransition = $state(false);
+  let upcomingWidth = $state(800);
+  let tokenIndex = $state(0);
+  let processing = false;
+  let toastSeq = 0;
+
+  const settings = $derived(snapshot?.settings ?? DEFAULT_SETTINGS);
+  const streams = $derived(snapshot?.streams ?? []);
+  const tokenTypes = $derived(snapshot?.tokenTypes ?? []);
+  const tokenById = $derived(new Map(tokenTypes.map((type) => [type.id, type])));
+
+  const liveStream = $derived(
+    streams.find((stream) => {
+      const start = parseLocal(stream.starts_at);
+      if (!Number.isFinite(start)) return false;
+      const explicitEnd = stream.ends_at ? parseLocal(stream.ends_at) : Number.NaN;
+      const finish = Number.isFinite(explicitEnd)
+        ? explicitEnd
+        : start + stream.watch_minutes * 60_000;
+      return now >= start && now <= finish;
+    }) ?? null,
+  );
+  const futureStreams = $derived(
+    streams.filter((stream) => parseLocal(stream.starts_at) > now),
+  );
+  const heroStream = $derived(liveStream ?? futureStreams[0] ?? null);
+  const upcomingPool = $derived(
+    futureStreams.filter((stream) => stream.id !== heroStream?.id),
+  );
+  const upcomingCount = $derived(upcomingPool.length);
+  const upcomingTrack = $derived([...upcomingPool, ...upcomingPool, ...upcomingPool]);
+  const upcomingStepPx = $derived((upcomingWidth - 14) / 2 + 14);
+  const heroCountdown = $derived(
+    heroStream ? formatCountdown(parseLocal(heroStream.starts_at) - now) : '—',
+  );
+  const heroCountdownCaption = $derived(liveStream ? 'стрим уже триває' : 'до початку стриму');
+
+  const activeRewards = $derived(
+    (snapshot?.rewards ?? []).filter(
+      (reward) => !reward.expires_at || parseLocal(reward.expires_at) > now,
+    ),
+  );
+  const rewardCount = $derived(activeRewards.length);
+  const rewardTrack = $derived([...activeRewards, ...activeRewards, ...activeRewards]);
+  const rewardStepPx = $derived((filmWidth - 10) / 2 + 10);
+  const heroLabel = $derived(
+    liveStream ? 'Стрим триває' : futureStreams.length ? 'Найближчий стрим' : 'Останній стрим',
+  );
+
+  // У шапці показуємо лише ті жетони, для яких є стрими.
+  const visibleTokenTypes = $derived.by(() => {
+    const used = new Set(streams.flatMap((stream) => stream.tokens.map((t) => t.token_type_id)));
+    return tokenTypes.filter((type) => used.has(type.id));
+  });
+  const rotatingToken = $derived(
+    visibleTokenTypes[Math.min(tokenIndex, Math.max(0, visibleTokenTypes.length - 1))] ?? null,
+  );
+  const tokenTotals = $derived.by(() => {
+    const totals = new Map<number, { collected: number; planned: number }>();
+    for (const type of visibleTokenTypes) {
+      let collected = 0;
+      let planned = 0;
+      for (const stream of streams) {
+        for (const token of stream.tokens) {
+          if (token.token_type_id !== type.id) continue;
+          planned += token.amount;
+          if (stream.watched && (stream.watched_minutes ?? 0) >= stream.watch_minutes) {
+            collected += token.amount;
+          }
+        }
+        if (stream.tokens[0]?.token_type_id !== type.id) continue;
+        for (const reward of stream.rewards) {
+          if (reward.kind !== 'tokens') continue;
+          planned += reward.amount;
+          if (stream.watched && (stream.watched_minutes ?? 0) >= reward.watch_minutes) {
+            collected += reward.amount;
+          }
+        }
+      }
+      totals.set(type.id, { collected, planned });
+    }
+    return totals;
+  });
+  const rotatingTotal = $derived(rotatingToken ? tokenTotals.get(rotatingToken.id) : null);
+
+  $effect(() => {
+    if (rewardCount) rewardStep = rewardCount;
+  });
+
+  $effect(() => {
+    if (upcomingCount) upcomingStep = upcomingCount;
+  });
+
+  function noTransitionThenRestore(setFlag: (value: boolean) => void) {
+    setFlag(true);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => setFlag(false));
+    });
+  }
+
+  function advanceRewards(delta: number) {
+    if (rewardCount < 2) return;
+    const next = rewardStep + delta;
+    if (next >= rewardCount * 2) {
+      noTransitionThenRestore((v) => (rewardNoTransition = v));
+      rewardStep = rewardCount;
+    } else if (next < rewardCount) {
+      noTransitionThenRestore((v) => (rewardNoTransition = v));
+      rewardStep = rewardCount * 2 - 1;
+    } else {
+      rewardStep = next;
+    }
+  }
+
+  function advanceUpcoming(delta: number) {
+    if (upcomingCount < 2) return;
+    const next = upcomingStep + delta;
+    if (next >= upcomingCount * 2) {
+      noTransitionThenRestore((v) => (upcomingNoTransition = v));
+      upcomingStep = upcomingCount;
+    } else if (next < upcomingCount) {
+      noTransitionThenRestore((v) => (upcomingNoTransition = v));
+      upcomingStep = upcomingCount * 2 - 1;
+    } else {
+      upcomingStep = next;
+    }
+  }
+
+  function tokenSrc(tokenTypeId: number): string {
+    return tokenById.get(tokenTypeId)?.icon || DEFAULT_TOKEN_ICON;
+  }
+
+  function streamHours(stream: StreamRow): number {
+    const start = parseLocal(stream.starts_at);
+    const explicitEnd = stream.ends_at ? parseLocal(stream.ends_at) : Number.NaN;
+    const finish = Number.isFinite(explicitEnd)
+      ? explicitEnd
+      : start + stream.watch_minutes * 60_000;
+    if (!Number.isFinite(start) || !Number.isFinite(finish)) return 0;
+    return Math.max(1, Math.round((finish - start) / 3_600_000));
+  }
+
+  function rewardMilestones(stream: StreamRow) {
+    return stream.rewards.filter((reward) => reward.kind !== 'tokens');
+  }
+
+  function tokenMilestones(stream: StreamRow) {
+    return stream.rewards
+      .filter((reward) => reward.kind === 'tokens')
+      .sort((a, b) => a.watch_minutes - b.watch_minutes);
+  }
+
+  function streamTokenSrc(stream: StreamRow): string {
+    return tokenSrc(stream.tokens[0]?.token_type_id ?? 0);
+  }
+
+  function extraRewardsMinutes(stream: StreamRow): number {
+    return rewardMilestones(stream).sort((a, b) => a.watch_minutes - b.watch_minutes)[0]?.watch_minutes ?? 0;
+  }
+
+  function extraRewardsSummary(stream: StreamRow): string {
+    return rewardMilestones(stream)
+      .sort((a, b) => a.watch_minutes - b.watch_minutes)
+      .map((reward) => reward.name)
+      .join(' · ');
+  }
+
+  function pushToast(text: string, kind: ToastKind = 'success') {
+    const id = ++toastSeq;
+    toasts.push({ id, kind, text });
+    window.setTimeout(() => {
+      toasts = toasts.filter((toast) => toast.id !== id);
+    }, 6000);
+  }
+
+  async function reload() {
+    try {
+      snapshot = await loadSnapshot();
+      try {
+        await api.setMinimizeToTray(snapshot.settings.minimize_to_tray);
+      } catch {
+        // Команда недоступна только вне Tauri.
+      }
+      error = '';
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+      pushToast(`Помилка завантаження даних: ${error}`, 'error');
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function openLink(url: string | null | undefined) {
+    if (!url) return;
+    try {
+      await api.openUrl(url);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : String(err), 'error');
+    }
+  }
+
+  async function play(kind: 'start' | 'finish' | 'milestone' | 'hover', enabled: boolean) {
+    if (!enabled) return;
+    try {
+      await api.playSound(kind);
+    } catch {
+      // Звук не должен ломать работу приложения.
+    }
+  }
+
+  async function processSchedule() {
+    const current = snapshot;
+    if (!current || processing) return;
+    processing = true;
+    const stamp = Date.now();
+    let changed = false;
+    const today = new Date(stamp - new Date().getTimezoneOffset() * 60_000)
+      .toISOString()
+      .slice(0, 10);
+
+    try {
+      for (const stream of current.streams) {
+        const start = parseLocal(stream.starts_at);
+        if (!Number.isFinite(start)) continue;
+        const explicitEnd = stream.ends_at ? parseLocal(stream.ends_at) : Number.NaN;
+        const finish = Number.isFinite(explicitEnd)
+          ? explicitEnd
+          : start + stream.watch_minutes * 60_000;
+        const hasEvent = (kind: 'opened' | 'completed_notified') =>
+          current.events.some((event) => event.stream_id === stream.id && event.kind === kind);
+
+        if (
+          current.settings.auto_open_stream &&
+          !hasEvent('opened') &&
+          stamp >= start &&
+          stamp <= start + 60_000
+        ) {
+          await recordEvent(stream.id, 'opened');
+          current.events.push({ stream_id: stream.id, kind: 'opened' });
+          changed = true;
+          await openLink(stream.custom_url || current.settings.stream_url);
+          await play('start', current.settings.play_event_sounds);
+          pushToast('Стрим розпочався. Посилання відкрито у браузері.', 'warn');
+        }
+
+        // Багатоденні стрими: якщо ще не переглянуто і день уже не стартовий,
+        // відкриваємо стрим повторно один раз на день.
+        if (
+          current.settings.auto_open_stream &&
+          !stream.watched &&
+          stamp > start + 60_000 &&
+          stamp < finish &&
+          today !== stream.starts_at.slice(0, 10) &&
+          !current.dailyOpenEvents.some(
+            (event) => event.stream_id === stream.id && event.day === today,
+          )
+        ) {
+          await recordDailyOpen(stream.id, today);
+          current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
+          changed = true;
+          await openLink(stream.custom_url || current.settings.stream_url);
+          await play('start', current.settings.play_event_sounds);
+          pushToast('Стрим ще триває — відкрито повторно.', 'warn');
+        }
+
+        if (
+          current.settings.auto_mark_watched &&
+          !stream.watched &&
+          !hasEvent('completed_notified') &&
+          stamp >= finish &&
+          stamp <= finish + 60_000
+        ) {
+          const watchedMinutes = Math.max(0, Math.round((finish - start) / 60_000));
+          await setWatched(stream.id, true, 'auto', watchedMinutes);
+          await recordEvent(stream.id, 'completed_notified');
+          current.events.push({ stream_id: stream.id, kind: 'completed_notified' });
+          stream.watched = true;
+          stream.watched_minutes = watchedMinutes;
+          changed = true;
+          await play('finish', current.settings.play_event_sounds);
+          try {
+            await api.notify('Стрім завершено', 'Не забуть забрати drops');
+          } catch {
+            // Системні сповіщення можуть бути вимкнені користувачем.
+          }
+          pushToast('Стрим завершено. Не забудьте забрати Drops.', 'success');
+        }
+
+        for (const milestone of stream.rewards) {
+          if (milestone.watch_minutes <= 0) continue;
+          const reachedAt = start + milestone.watch_minutes * 60_000;
+          if (stamp < reachedAt || stamp > reachedAt + 60_000) continue;
+          if (
+            current.milestoneEvents.some(
+              (event) => event.stream_id === stream.id && event.milestone_id === milestone.id,
+            )
+          ) {
+            continue;
+          }
+          await recordMilestoneEvent(stream.id, milestone.id);
+          current.milestoneEvents.push({ stream_id: stream.id, milestone_id: milestone.id });
+          changed = true;
+          await play('milestone', current.settings.play_event_sounds);
+          const label = milestone.kind === 'tokens'
+            ? `+${milestone.amount} жетонів`
+            : milestone.name;
+          try {
+            await api.notify('Нагорода за перегляд', label);
+          } catch {
+            // Системні сповіщення можуть бути вимкнені користувачем.
+          }
+          pushToast(`Час перегляду ${milestone.watch_minutes} хв: ${label}`, 'success');
+        }
+      }
+
+      if (changed) await reload();
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : String(err), 'error');
+    } finally {
+      processing = false;
+    }
+  }
+
+  async function openStream(stream: StreamRow) {
+    await openLink(stream.custom_url || settings.stream_url);
+    try {
+      await recordEvent(stream.id, 'opened');
+      await reload();
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : String(err), 'error');
+    }
+  }
+
+  function openNewStream() {
+    editingStream = null;
+    showStreamForm = true;
+  }
+
+  function editStream(stream: StreamRow) {
+    editingStream = stream;
+    showStreamForm = true;
+  }
+
+  async function saveStreamFromForm(input: StreamInput) {
+    await saveStream(input);
+    showStreamForm = false;
+    await reload();
+    pushToast(input.id ? 'Стрим оновлено.' : 'Стрим додано.');
+  }
+
+  async function copyAuthor() {
+    try {
+      await navigator.clipboard.writeText(settings.author_name);
+      pushToast(`Ім’я «${settings.author_name}» скопійовано.`);
+    } catch {
+      pushToast('Не вдалося скопіювати ім’я.', 'error');
+    }
+    await openLink(settings.referral_url);
+  }
+
+  onMount(() => {
+    let unlisten: (() => void) | undefined;
+    const clockTimer = window.setInterval(() => {
+      now = Date.now();
+    }, 1000);
+    const scheduleTimer = window.setInterval(() => {
+      void processSchedule();
+    }, 5000);
+    const tokenTimer = window.setInterval(() => {
+      if (visibleTokenTypes.length > 1) {
+        tokenIndex = (tokenIndex + 1) % visibleTokenTypes.length;
+      }
+    }, 3500);
+    const streamTimer = window.setInterval(() => {
+      advanceUpcoming(1);
+    }, 5000);
+    const rewardTimer = window.setInterval(() => {
+      if (!rewardPaused) advanceRewards(1);
+    }, 6000);
+
+    void listen<string>('navigate', (event) => {
+      if (event.payload === 'settings') view = 'settings';
+    })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {
+        // Подія трею недоступна у режимі розробки в браузері.
+      });
+
+    void reload().then(() => processSchedule());
+
+    return () => {
+      window.clearInterval(clockTimer);
+      window.clearInterval(scheduleTimer);
+      window.clearInterval(tokenTimer);
+      window.clearInterval(streamTimer);
+      window.clearInterval(rewardTimer);
+      unlisten?.();
+    };
+  });
+</script>
+
+{#if !snapshot && loading}
+  <div class="loading-screen">
+    <div>
+      <div class="spinner"></div>
+      <div>Завантаження бази даних…</div>
+    </div>
+  </div>
+{:else if !snapshot}
+  <div class="loading-screen">
+    <div>
+      <div class="badge gold" style="margin-bottom: 12px"><Icon name="warning" size={13} /> Помилка</div>
+      <div style="margin-bottom: 14px">{error || 'Не вдалося завантажити дані.'}</div>
+      <button class="btn primary" type="button" onclick={() => void reload()}>
+        <Icon name="refresh" size={15} /> Повторити
+      </button>
+    </div>
+  </div>
+{:else}
+  <div class="bars top"></div>
+  <div class="bars bottom"></div>
+
+  <div class="shell" class:fixed={view !== 'home'}>
+    <header>
+      <button class="brand brand-btn" type="button" title="На головну" onclick={() => (view = 'home')}>
+        <div class="mark"><img class="brand-tank" src="/tank.svg" alt="" /></div>
+        <div>
+          <b>WOT Stream Tracker</b>
+          <span>Розклад стримів з Twich Drops для World of Tanks</span>
+        </div>
+      </button>
+      <div class="score" title={rotatingToken?.name ?? ''}>
+        {#if rotatingToken}
+          <div class="side">
+            <img src={rotatingToken.icon} alt="" />
+            <span>{rotatingToken.name}</span>
+          </div>
+          <div class="num">
+            {rotatingTotal?.collected ?? 0} / {rotatingTotal?.planned ?? 0}
+          </div>
+        {/if}
+      </div>
+    </header>
+
+    {#if view === 'home'}
+    <section class="stage">
+      <div>
+        <div class="kicker">
+          {heroLabel}
+          {#if heroStream?.watched}
+            <span class="live">Переглянуто</span>
+          {:else if liveStream}
+            <span class="live">В ефірі</span>
+          {:else if heroStream}
+            <span class="live">Очікування</span>
+          {/if}
+        </div>
+        <h1 class="display">
+          {heroStream ? formatDate(heroStream.starts_at) : 'Розклад порожній'}
+          {#if heroStream?.ends_at}
+            <span class="stream-hours">{streamHours(heroStream)} год</span>
+          {/if}
+        </h1>
+        {#if heroStream}
+          <div class="start-time">{formatTime(heroStream.starts_at)}</div>
+          <div class="badges">
+            <span class="badge badge-time">{heroStream.watch_minutes} ХВ</span>
+            {#each heroStream.tokens as token (token.token_type_id)}
+              <span class="badge badge-token">
+                <img src={tokenSrc(token.token_type_id)} alt="" />
+                {token.amount}
+              </span>
+            {/each}
+            {#each tokenMilestones(heroStream) as milestone (milestone.id)}
+              <span class="badge badge-mile-time">{milestone.watch_minutes} ХВ</span>
+              <span class="badge badge-token">
+                <img src={streamTokenSrc(heroStream)} alt="" />
+                {milestone.amount}
+              </span>
+            {/each}
+          </div>
+          {#if rewardMilestones(heroStream).length}
+            <div class="meta" style="margin-top: 11px">
+              {rewardMilestones(heroStream).length} ДОД. НАГОРОДА
+            </div>
+          {/if}
+          <button class="cta" type="button" onclick={() => void openStream(heroStream!)}>
+            <span>Відкрити стрим →</span>
+          </button>
+        {:else}
+          <div class="meta" style="margin-top: 16px">Додайте перший стрим, щоб увімкнути нагадування.</div>
+          <button class="cta" type="button" onclick={openNewStream}>
+            <span>Додати стрим →</span>
+          </button>
+        {/if}
+      </div>
+      <div class="clock">
+        <div class="digits">{heroCountdown}</div>
+        <small>{heroCountdownCaption}</small>
+        <div class="line"></div>
+      </div>
+    </section>
+
+    <div class="lower">
+      <div>
+        <div class="title">
+          <span class="name">Далі в черзі</span>
+          <span class="count">{Math.min(2, upcomingCount)} з {upcomingCount}</span>
+        </div>
+        <div class="upcoming" bind:clientWidth={upcomingWidth} style={`--view-w:${upcomingWidth}px`}>
+          {#if upcomingCount}
+            <div
+              class="upcoming-track"
+              class:no-transition={upcomingNoTransition}
+              style={`transform: translateX(-${upcomingStep * upcomingStepPx}px)`}
+            >
+              {#each upcomingTrack as stream, index (index)}
+                <div class="up">
+                  <div class="up-top">
+                    <span class="up-date">
+                      {formatDate(stream.starts_at)}
+                      {#if stream.ends_at}<span class="stream-hours">{streamHours(stream)} год</span>{/if}
+                    </span>
+                    <span class="up-start">{formatTime(stream.starts_at)}</span>
+                  </div>
+                  <div class="badges">
+                    <div class="badge-group">
+                      <span class="badge badge-time">{stream.watch_minutes} ХВ</span>
+                      {#each stream.tokens as token (token.token_type_id)}
+                        <span class="badge badge-token">
+                          <img src={tokenSrc(token.token_type_id)} alt="" />
+                          {token.amount}
+                        </span>
+                      {/each}
+                    </div>
+                    {#each tokenMilestones(stream) as milestone (milestone.id)}
+                      <div class="badge-group">
+                        <span class="badge badge-mile-time">{milestone.watch_minutes} ХВ</span>
+                        <span class="badge badge-token">
+                          <img src={streamTokenSrc(stream)} alt="" />
+                          {milestone.amount}
+                        </span>
+                      </div>
+                    {/each}
+                  </div>
+                  {#if rewardMilestones(stream).length}
+                    <div class="up-extra">
+                      <span class="badge badge-extra">{extraRewardsMinutes(stream)} ХВ</span>
+                      <span class="extra-text">{extraRewardsSummary(stream)}</span>
+                    </div>
+                  {/if}
+                </div>
+              {/each}
+            </div>
+          {:else}
+            <div class="empty">Більше майбутніх стримів у розкладі немає.</div>
+          {/if}
+        </div>
+        <div class="upcoming-footer">
+          <button class="add" type="button" onclick={openNewStream}>+ Додати стрим</button>
+          {#if upcomingCount > 1}
+            <div class="upcoming-nav">
+              <button type="button" onclick={() => advanceUpcoming(-1)}>← Початок</button>
+              <b>
+                {String((upcomingStep % upcomingCount) + 1).padStart(2, '0')} / {String(upcomingCount).padStart(2, '0')}
+              </b>
+              <button type="button" onclick={() => advanceUpcoming(1)}>Кінець →</button>
+            </div>
+          {/if}
+        </div>
+      </div>
+
+      <div
+        class="film-zone"
+        role="region"
+        aria-label="Карусель нагород"
+        onpointerenter={() => (rewardPaused = true)}
+        onpointerleave={() => (rewardPaused = false)}
+      >
+        <div class="film-title">Нагороди</div>
+        <div class="film" bind:clientWidth={filmWidth} style={`--view-w:${filmWidth}px`}>
+          {#if rewardCount}
+            <div
+              class="film-track"
+              class:no-transition={rewardNoTransition}
+              style={`transform: translateX(-${rewardStep * rewardStepPx}px)`}
+            >
+              {#each rewardTrack as reward, index (index)}
+                <div class="shot">
+                  <div class="sh-head">
+                    <img src={reward.token_icon} alt="" />
+                    <span>{reward.name}</span>
+                  </div>
+                  <div class="sh-img" style={`background-image: url("${reward.icon}")`}></div>
+                  <div class="sh-foot">{reward.collected} / {reward.cost}</div>
+                  <div class="sh-bar">
+                    <i
+                      style={`width:${Math.min(100, Math.round((Number(reward.collected) / reward.cost) * 100))}%`}
+                    ></i>
+                  </div>
+                </div>
+              {/each}
+            </div>
+          {:else}
+            <div class="empty">Нагород не додано.</div>
+          {/if}
+        </div>
+        <div class="film-nav">
+          <button
+            type="button"
+            disabled={rewardCount < 2}
+            onclick={() => advanceRewards(-1)}
+          >← Початок</button>
+          <b>
+            {String(rewardCount ? (rewardStep % rewardCount) + 1 : 0).padStart(2, '0')} / {String(rewardCount).padStart(2, '0')}
+          </b>
+          <button
+            type="button"
+            disabled={rewardCount < 2}
+            onclick={() => advanceRewards(1)}
+          >Кінець →</button>
+        </div>
+      </div>
+    </div>
+
+    {:else}
+      {#key view}
+        <div class="view" in:fly|global={{ y: 14, duration: 220 }}>
+          {#if view === 'schedule'}
+            <ScheduleView
+              streams={snapshot.streams}
+              tokenTypes={snapshot.tokenTypes}
+              hidePast={settings.hide_past_streams}
+              {now}
+              onedit={editStream}
+              onadd={openNewStream}
+              onchanged={() => reload()}
+              onmessage={pushToast}
+            />
+          {:else if view === 'rewards'}
+            <RewardsView rewards={snapshot.rewards} types={snapshot.tokenTypes} onchanged={() => reload()} />
+          {:else if view === 'settings'}
+            <SettingsView {snapshot} onchanged={() => reload()} />
+          {/if}
+        </div>
+      {/key}
+    {/if}
+
+    <nav class="dock">
+      {#each NAV as item (item.id)}
+        <button class:on={view === item.id} type="button" onclick={() => (view = item.id)}>{item.label}</button>
+      {/each}
+      <span class="sep"></span>
+      <button type="button" onclick={() => void openLink(settings.drops_url)}>Забрати Drops</button>
+      <button type="button" onclick={() => void copyAuthor()}>Подяка</button>
+    </nav>
+  </div>
+
+  {#if showStreamForm}
+    <StreamForm
+      stream={editingStream}
+      tokenTypes={snapshot.tokenTypes}
+      onsave={saveStreamFromForm}
+      oncancel={() => (showStreamForm = false)}
+    />
+  {/if}
+
+  <div class="toast-stack">
+    {#each toasts as toast (toast.id)}
+      <div class="toast {toast.kind}">
+        <Icon name={toast.kind === 'success' ? 'check' : 'warning'} size={15} />
+        <span>{toast.text}</span>
+      </div>
+    {/each}
+  </div>
+{/if}
