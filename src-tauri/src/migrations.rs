@@ -34,5 +34,11 @@ pub fn all() -> Vec<Migration> {
             sql: include_str!("../migrations/005_milestones.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 6,
+            description: "viewing session tracking for paused/resumed watched minutes",
+            sql: include_str!("../migrations/006_viewing_sessions.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }

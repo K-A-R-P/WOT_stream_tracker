@@ -94,7 +94,9 @@ export async function loadSnapshot(): Promise<Snapshot> {
     db.select<Omit<StreamRow, 'tokens' | 'rewards'>[]>(
       `SELECT s.id, s.starts_at, s.ends_at, s.watch_minutes, s.custom_url, s.note,
               CASE WHEN w.stream_id IS NULL THEN 0 ELSE 1 END AS watched,
-              COALESCE(w.watched_minutes, 0) AS watched_minutes
+              COALESCE(w.watched_minutes, 0) AS watched_minutes,
+              w.viewing_started_ms AS viewing_started_ms,
+              w.last_tick_ms AS last_tick_ms
        FROM streams s
        LEFT JOIN watched_streams w ON w.stream_id = s.id
        ORDER BY s.starts_at`,
@@ -225,7 +227,9 @@ export async function setWatched(
        VALUES ($1, $2, $3)
        ON CONFLICT(stream_id) DO UPDATE SET
          source = excluded.source,
-         watched_minutes = excluded.watched_minutes`,
+         watched_minutes = excluded.watched_minutes,
+         viewing_started_ms = NULL,
+         last_tick_ms = NULL`,
       [id, source, Math.max(0, watchedMinutes)],
     );
   } else {
@@ -255,6 +259,89 @@ export async function recordDailyOpen(streamId: number, day: string): Promise<vo
     `INSERT OR IGNORE INTO stream_daily_open_events (stream_id, day) VALUES ($1, $2)`,
     [streamId, day],
   );
+}
+
+export async function startViewingSession(streamId: number): Promise<void> {
+  const db = await getDb();
+  const now = Date.now();
+  await db.execute(
+    `INSERT INTO watched_streams (stream_id, source, watched_minutes, viewing_started_ms, last_tick_ms)
+     VALUES ($1, 'auto', 0, $2, $2)
+     ON CONFLICT(stream_id) DO UPDATE SET
+       viewing_started_ms = excluded.viewing_started_ms,
+       last_tick_ms = excluded.last_tick_ms`,
+    [streamId, now],
+  );
+}
+
+export async function tickViewingSession(streamId: number): Promise<number> {
+  const db = await getDb();
+  const rows = await db.select<
+    { watched_minutes: number; viewing_started_ms: number | null; last_tick_ms: number | null }[]
+  >('SELECT watched_minutes, viewing_started_ms, last_tick_ms FROM watched_streams WHERE stream_id = $1', [streamId]);
+  const row = rows[0];
+  if (!row || !row.viewing_started_ms || !row.last_tick_ms) return 0;
+
+  const now = Date.now();
+  if (now - row.last_tick_ms > 90_000) {
+    await db.execute(
+      `UPDATE watched_streams
+       SET viewing_started_ms = NULL, last_tick_ms = NULL
+       WHERE stream_id = $1`,
+      [streamId],
+    );
+    return 0;
+  }
+
+  const delta = now - row.last_tick_ms;
+  const addMinutes = Math.floor(delta / 60_000);
+  if (addMinutes > 0) {
+    await db.execute(
+      `UPDATE watched_streams
+       SET watched_minutes = watched_minutes + $1,
+           last_tick_ms = $2
+       WHERE stream_id = $3`,
+      [addMinutes, row.last_tick_ms + addMinutes * 60_000, streamId],
+    );
+  } else {
+    await db.execute(
+      `UPDATE watched_streams
+       SET last_tick_ms = $1
+       WHERE stream_id = $2`,
+      [now, streamId],
+    );
+  }
+  return addMinutes;
+}
+
+export async function stopViewingSession(streamId: number): Promise<number> {
+  const db = await getDb();
+  const rows = await db.select<
+    { watched_minutes: number; viewing_started_ms: number | null; last_tick_ms: number | null }[]
+  >('SELECT watched_minutes, viewing_started_ms, last_tick_ms FROM watched_streams WHERE stream_id = $1', [streamId]);
+  const row = rows[0];
+  if (!row || !row.viewing_started_ms || !row.last_tick_ms) return 0;
+
+  const now = Date.now();
+  let addMinutes = 0;
+  if (now - row.last_tick_ms <= 90_000) {
+    addMinutes = Math.floor((now - row.last_tick_ms) / 60_000);
+  }
+  await db.execute(
+    `UPDATE watched_streams
+     SET watched_minutes = watched_minutes + $1,
+         viewing_started_ms = NULL,
+         last_tick_ms = NULL
+     WHERE stream_id = $2`,
+    [addMinutes, streamId],
+  );
+  return addMinutes;
+}
+
+export async function recoverViewingSessions(streamIds: number[]): Promise<void> {
+  for (const streamId of streamIds) {
+    await stopViewingSession(streamId);
+  }
 }
 
 export async function saveTokenType(input: TokenTypeInput): Promise<number> {

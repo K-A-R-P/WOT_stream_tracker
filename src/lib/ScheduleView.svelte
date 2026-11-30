@@ -27,10 +27,23 @@
   const startOf = (s: StreamRow) => parseLocal(s.starts_at);
   const finishOf = (s: StreamRow) => {
     const explicit = s.ends_at ? parseLocal(s.ends_at) : Number.NaN;
-    return Number.isFinite(explicit)
-      ? explicit
-      : startOf(s) + s.watch_minutes * 60_000;
+    if (Number.isFinite(explicit)) return explicit;
+    const milestoneMinutes = (s.rewards ?? []).reduce(
+      (max, reward) => Math.max(max, reward.watch_minutes || 0),
+      0,
+    );
+    const durationMinutes = Math.max(s.watch_minutes || 0, milestoneMinutes);
+    return startOf(s) + durationMinutes * 60_000;
   };
+  function isFullyClaimed(s: StreamRow): boolean {
+    if (!s.watched) return false;
+    const threshold = Math.max(
+      s.watch_minutes || 0,
+      ...(s.rewards ?? []).map((reward) => reward.watch_minutes || 0),
+    );
+    return (s.watched_minutes ?? 0) >= threshold;
+  }
+
   const isLive = (s: StreamRow) => now >= startOf(s) && now <= finishOf(s);
   const isPast = (s: StreamRow) => finishOf(s) < now;
 
@@ -56,7 +69,11 @@
   const todayKey = $derived(dayKey(now));
 
   // Календар показує ті ж стрими, що й список: якщо минулі приховано — їх немає і в календарі.
-  const calendarStreams = $derived(hidePast ? streams.filter((s) => !isPast(s)) : streams);
+  const calendarStreams = $derived(
+    hidePast
+      ? streams.filter((s) => !isPast(s) && !isFullyClaimed(s))
+      : streams,
+  );
 
   const cal = $derived.by(() => {
     const year = Math.floor(monthIndex / 12);
@@ -117,7 +134,11 @@
   const filtered = $derived(
     selectedDate ? streams.filter((s) => s.starts_at.slice(0, 10) === selectedDate) : streams,
   );
-  const upcoming = $derived(filtered.filter((s) => !isPast(s)).sort((a, b) => startOf(a) - startOf(b)));
+  const upcoming = $derived(
+    filtered
+      .filter((s) => !isPast(s) && !(hidePast && isFullyClaimed(s)))
+      .sort((a, b) => startOf(a) - startOf(b)),
+  );
   const past = $derived(
     hidePast ? [] : filtered.filter(isPast).sort((a, b) => startOf(b) - startOf(a)),
   );
@@ -175,7 +196,7 @@
 
 {#snippet row(stream: StreamRow)}
   {@const live = isLive(stream)}
-  <article class="srow" class:live class:done={stream.watched && !live} class:next={stream.id === nextId && !live}>
+  <article class="srow" class:is-live={live} class:done={stream.watched && !live} class:next={stream.id === nextId && !live}>
     <div class="srow-when">
       <b>
         <span class="row-date">{formatDate(stream.starts_at)}</span>

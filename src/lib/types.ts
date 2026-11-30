@@ -71,6 +71,8 @@ export interface StreamRow {
   note: string | null;
   watched: boolean;
   watched_minutes: number | null;
+  viewing_started_ms: number | null;
+  last_tick_ms: number | null;
   tokens: StreamToken[];
   rewards: StreamReward[];
 }

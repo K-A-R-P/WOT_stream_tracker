@@ -15,8 +15,12 @@
     recordDailyOpen,
     recordEvent,
     recordMilestoneEvent,
+    recoverViewingSessions,
     saveStream,
     setWatched,
+    startViewingSession,
+    stopViewingSession,
+    tickViewingSession,
   } from './lib/db';
   import { formatCountdown, formatDate, formatTime, parseLocal } from './lib/format';
   import type { Snapshot, StreamInput, StreamRow } from './lib/types';
@@ -54,6 +58,7 @@
   let upcomingWidth = $state(800);
   let tokenIndex = $state(0);
   let processing = false;
+  let viewingStreamId = $state<number | null>(null);
   let toastSeq = 0;
 
   const settings = $derived(snapshot?.settings ?? DEFAULT_SETTINGS);
@@ -66,16 +71,30 @@
       const start = parseLocal(stream.starts_at);
       if (!Number.isFinite(start)) return false;
       const explicitEnd = stream.ends_at ? parseLocal(stream.ends_at) : Number.NaN;
+      const milestoneMinutes = stream.rewards.reduce(
+        (max, reward) => Math.max(max, reward.watch_minutes || 0),
+        0,
+      );
+      const durationMinutes = Math.max(stream.watch_minutes || 0, milestoneMinutes);
       const finish = Number.isFinite(explicitEnd)
         ? explicitEnd
-        : start + stream.watch_minutes * 60_000;
+        : start + durationMinutes * 60_000;
       return now >= start && now <= finish;
     }) ?? null,
   );
   const futureStreams = $derived(
-    streams.filter((stream) => parseLocal(stream.starts_at) > now),
+    streams.filter((stream) => {
+      if (!(parseLocal(stream.starts_at) > now)) return false;
+      if (settings.hide_past_streams && isFullyClaimed(stream)) return false;
+      return true;
+    }),
   );
-  const heroStream = $derived(liveStream ?? futureStreams[0] ?? null);
+  const heroStream = $derived.by(() => {
+    if (liveStream && !isFullyClaimed(liveStream)) return liveStream;
+    const next = futureStreams.find((stream) => !isFullyClaimed(stream));
+    if (next) return next;
+    return liveStream ?? futureStreams[0] ?? null;
+  });
   const upcomingPool = $derived(
     futureStreams.filter((stream) => stream.id !== heroStream?.id),
   );
@@ -86,6 +105,31 @@
     heroStream ? formatCountdown(parseLocal(heroStream.starts_at) - now) : '—',
   );
   const heroCountdownCaption = $derived(liveStream ? 'стрим уже триває' : 'до початку стриму');
+  const RING_R = 38;
+  const RING_LEN = 2 * Math.PI * RING_R;
+  const liveThresholds = $derived.by(() => {
+    if (!liveStream) return [] as number[];
+    const set = new Set<number>();
+    if ((liveStream.watch_minutes || 0) > 0) set.add(liveStream.watch_minutes);
+    for (const reward of liveStream.rewards) {
+      if ((reward.watch_minutes || 0) > 0) set.add(reward.watch_minutes);
+    }
+    return [...set].sort((a, b) => a - b);
+  });
+  const liveElapsedMin = $derived.by(() => {
+    if (!liveStream) return 0;
+    const base = Math.max(0, liveStream.watched_minutes ?? 0);
+    if (!liveStream.viewing_started_ms || !liveStream.last_tick_ms) return base;
+    const activeMinutes = Math.max(0, (now - (liveStream.last_tick_ms ?? now)) / 60_000);
+    return base + activeMinutes;
+  });
+  const liveTarget = $derived(
+    liveThresholds.find((minutes) => liveElapsedMin < minutes) ??
+      liveThresholds[liveThresholds.length - 1] ??
+      0,
+  );
+  const liveProgress = $derived(liveTarget ? Math.min(1, liveElapsedMin / liveTarget) : 0);
+
 
   const activeRewards = $derived(
     (snapshot?.rewards ?? []).filter(
@@ -212,6 +256,32 @@
     );
   }
 
+  function needsAttention(stream: StreamRow, current: Snapshot): boolean {
+    return !stream.watched || unclaimedRewards(stream, current).length > 0;
+  }
+
+  function nextViewingTarget(stream: StreamRow, current: Snapshot): number | null {
+    const unclaimed = unclaimedRewards(stream, current).sort(
+      (a, b) => a.watch_minutes - b.watch_minutes,
+    );
+    if (!stream.watched) {
+      const candidates = [stream.watch_minutes, unclaimed[0]?.watch_minutes ?? Infinity].filter(
+        (value) => Number.isFinite(value) && value > 0,
+      );
+      return candidates.length ? Math.min(...candidates) : null;
+    }
+    return unclaimed.length ? unclaimed[0].watch_minutes : null;
+  }
+
+  function isFullyClaimed(stream: StreamRow): boolean {
+    if (!stream.watched) return false;
+    const threshold = Math.max(
+      stream.watch_minutes || 0,
+      ...stream.rewards.map((reward) => reward.watch_minutes || 0),
+    );
+    return (stream.watched_minutes ?? 0) >= threshold;
+  }
+
   function streamTokenSrc(stream: StreamRow): string {
     return tokenSrc(stream.tokens[0]?.token_type_id ?? 0);
   }
@@ -267,7 +337,7 @@
     }
   }
 
-  async function openLink(url: string | null | undefined) {
+  async function openLink(url: string | null | undefined, streamId: number | null = null) {
     if (!url) return;
     let target = url;
 
@@ -286,6 +356,10 @@
 
     try {
       await api.openUrl(target);
+      if (streamId !== null) {
+        viewingStreamId = streamId;
+        await startViewingSession(streamId);
+      }
     } catch (err) {
       pushToast(err instanceof Error ? err.message : String(err), 'error');
     }
@@ -315,9 +389,14 @@
         const start = parseLocal(stream.starts_at);
         if (!Number.isFinite(start)) continue;
         const explicitEnd = stream.ends_at ? parseLocal(stream.ends_at) : Number.NaN;
+        const milestoneMinutes = stream.rewards.reduce(
+          (max, reward) => Math.max(max, reward.watch_minutes || 0),
+          0,
+        );
+        const durationMinutes = Math.max(stream.watch_minutes || 0, milestoneMinutes);
         const finish = Number.isFinite(explicitEnd)
           ? explicitEnd
-          : start + stream.watch_minutes * 60_000;
+          : start + durationMinutes * 60_000;
         const hasEvent = (kind: 'opened' | 'completed_notified') =>
           current.events.some((event) => event.stream_id === stream.id && event.kind === kind);
         const unclaimed = unclaimedRewards(stream, current);
@@ -332,7 +411,7 @@
           await recordEvent(stream.id, 'opened');
           current.events.push({ stream_id: stream.id, kind: 'opened' });
           changed = true;
-          await openLink(stream.custom_url || current.settings.stream_url);
+          await openLink(stream.custom_url || current.settings.stream_url, stream.id);
           await play('start', current.settings.play_event_sounds);
           pushToast('Стрим розпочався. Посилання відкрито у браузері.', 'warn');
         }
@@ -352,9 +431,30 @@
           await recordDailyOpen(stream.id, today);
           current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
           changed = true;
-          await openLink(stream.custom_url || current.settings.stream_url);
+          await openLink(stream.custom_url || current.settings.stream_url, stream.id);
           await play('start', current.settings.play_event_sounds);
           pushToast('Стрим ще триває — відкрито повторно.', 'warn');
+        }
+
+        if (
+          current.settings.auto_open_stream &&
+          viewingStreamId !== stream.id &&
+          needsAttention(stream, current) &&
+          stamp > start &&
+          stamp < finish &&
+          !current.dailyOpenEvents.some((event) => event.stream_id === stream.id && event.day === today)
+        ) {
+          const target = nextViewingTarget(stream, current);
+          const remainingMinutes = (finish - stamp) / 60_000;
+          const watchedMinutes = stream.watched_minutes ?? 0;
+          const neededMinutes = target ? Math.max(0, target - watchedMinutes) : 0;
+          if (target && neededMinutes > 0 && remainingMinutes >= neededMinutes) {
+            await recordDailyOpen(stream.id, today);
+            current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
+            changed = true;
+            await openLink(stream.custom_url || current.settings.stream_url, stream.id);
+            pushToast('Стрим відновлено для отримання нагород.', 'warn');
+          }
         }
 
         if (
@@ -363,7 +463,12 @@
           !hasEvent('completed_notified') &&
           stamp >= finish
         ) {
-          const watchedMinutes = Math.max(0, Math.round((finish - start) / 60_000));
+          if (viewingStreamId === stream.id) {
+            const added = await stopViewingSession(stream.id);
+            stream.watched_minutes = (stream.watched_minutes ?? 0) + added;
+            viewingStreamId = null;
+          }
+          const watchedMinutes = Math.max(0, stream.watched_minutes ?? 0);
           await setWatched(stream.id, true, 'auto', watchedMinutes);
           await recordEvent(stream.id, 'completed_notified');
           current.events.push({ stream_id: stream.id, kind: 'completed_notified' });
@@ -381,8 +486,8 @@
 
         for (const milestone of stream.rewards) {
           if (milestone.watch_minutes <= 0) continue;
-          const reachedAt = start + milestone.watch_minutes * 60_000;
-          if (stamp < reachedAt) continue;
+          if (!stream.watched) continue;
+          if ((stream.watched_minutes ?? 0) < milestone.watch_minutes) continue;
           if (
             current.milestoneEvents.some(
               (event) => event.stream_id === stream.id && event.milestone_id === milestone.id,
@@ -415,7 +520,7 @@
   }
 
   async function openStream(stream: StreamRow) {
-    await openLink(stream.custom_url || settings.stream_url);
+    await openLink(stream.custom_url || settings.stream_url, stream.id);
   }
 
   function openNewStream() {
@@ -481,16 +586,68 @@
     document.addEventListener('visibilitychange', wakeHandler);
     window.addEventListener('focus', wakeHandler);
 
-    void reload().then(() => processSchedule());
+    const viewingTimer = window.setInterval(() => {
+      if (viewingStreamId === null) return;
+      const stream = streams.find((item) => item.id === viewingStreamId);
+      if (!stream) {
+        viewingStreamId = null;
+        return;
+      }
+      const start = parseLocal(stream.starts_at);
+      const explicitEnd = stream.ends_at ? parseLocal(stream.ends_at) : Number.NaN;
+      const milestoneMinutes = stream.rewards.reduce(
+        (max, reward) => Math.max(max, reward.watch_minutes || 0),
+        0,
+      );
+      const durationMinutes = Math.max(stream.watch_minutes || 0, milestoneMinutes);
+      const finish = Number.isFinite(explicitEnd)
+        ? explicitEnd
+        : start + durationMinutes * 60_000;
+      const nowMs = Date.now();
+
+      if (!Number.isFinite(start) || !Number.isFinite(finish) || nowMs < start) {
+        if (nowMs < start) void startViewingSession(stream.id);
+        return;
+      }
+
+      if (nowMs >= finish) {
+        void stopViewingSession(stream.id).then(async (added) => {
+          if (!stream.watched) {
+            const watchedMinutes = (stream.watched_minutes ?? 0) + added;
+            await setWatched(stream.id, true, 'auto', watchedMinutes);
+            await reload();
+            void processSchedule();
+          }
+          viewingStreamId = null;
+        });
+        return;
+      }
+
+      void tickViewingSession(stream.id).then((added) => {
+        if (added > 0) void reload();
+      });
+    }, 60_000);
+
+    const beforeUnloadHandler = () => {
+      if (viewingStreamId !== null) void stopViewingSession(viewingStreamId);
+    };
+    window.addEventListener('beforeunload', beforeUnloadHandler);
+
+    void reload().then(async () => {
+      await recoverViewingSessions((snapshot?.streams ?? []).map((stream) => stream.id));
+      await processSchedule();
+    });
 
     return () => {
       document.removeEventListener('visibilitychange', wakeHandler);
       window.removeEventListener('focus', wakeHandler);
+      window.removeEventListener('beforeunload', beforeUnloadHandler);
       window.clearInterval(clockTimer);
       window.clearInterval(scheduleTimer);
       window.clearInterval(tokenTimer);
       window.clearInterval(streamTimer);
       window.clearInterval(rewardTimer);
+      window.clearInterval(viewingTimer);
       unlisten?.();
     };
   });
@@ -581,9 +738,11 @@
               {rewardMilestones(heroStream).length} ДОД. НАГОРОДА
             </div>
           {/if}
-          <button class="cta" type="button" onclick={() => void openStream(heroStream!)}>
-            <span>Відкрити стрим →</span>
-          </button>
+          {#if liveStream && liveStream.id === heroStream?.id}
+            <button class="cta" type="button" onclick={() => void openStream(heroStream!)}>
+              <span>Відкрити стрім →</span>
+            </button>
+          {/if}
         {:else}
           <div class="meta" style="margin-top: 16px">Додайте перший стрим, щоб увімкнути нагадування.</div>
           <button class="cta" type="button" onclick={openNewStream}>
@@ -595,6 +754,27 @@
         <div class="digits">{heroCountdown}</div>
         <small>{heroCountdownCaption}</small>
         <div class="line"></div>
+      {#if liveStream && liveTarget}
+        <div class="ring" title={`До нагороди: ${formatCountdown(Math.max(0, (liveTarget - liveElapsedMin) * 60_000))}`}>
+          <div class="ring-box">
+            <svg viewBox="0 0 90 90" aria-hidden="true">
+              <circle class="ring-track" cx="45" cy="45" r={RING_R} />
+              <circle
+                class="ring-bar"
+                cx="45"
+                cy="45"
+                r={RING_R}
+                stroke-dasharray={RING_LEN}
+                stroke-dashoffset={RING_LEN * (1 - liveProgress)}
+              />
+            </svg>
+            <div class="ring-text">
+              <span class="ring-num">{Math.max(0, Math.ceil(liveTarget - liveElapsedMin))}</span>
+              <span class="ring-unit">ХВ</span>
+            </div>
+          </div>
+        </div>
+      {/if}
       </div>
     </section>
 
