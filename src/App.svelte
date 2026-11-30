@@ -200,6 +200,16 @@
       .sort((a, b) => a.watch_minutes - b.watch_minutes);
   }
 
+  function unclaimedRewards(stream: StreamRow, current: Snapshot) {
+    return stream.rewards.filter(
+      (reward) =>
+        reward.watch_minutes > 0 &&
+        !current.milestoneEvents.some(
+          (event) => event.stream_id === stream.id && event.milestone_id === reward.id,
+        ),
+    );
+  }
+
   function streamTokenSrc(stream: StreamRow): string {
     return tokenSrc(stream.tokens[0]?.token_type_id ?? 0);
   }
@@ -278,12 +288,14 @@
           : start + stream.watch_minutes * 60_000;
         const hasEvent = (kind: 'opened' | 'completed_notified') =>
           current.events.some((event) => event.stream_id === stream.id && event.kind === kind);
+        const unclaimed = unclaimedRewards(stream, current);
 
         if (
           current.settings.auto_open_stream &&
           !hasEvent('opened') &&
           stamp >= start &&
-          stamp <= start + 60_000
+          stamp < finish &&
+          (!stream.watched || unclaimed.length > 0)
         ) {
           await recordEvent(stream.id, 'opened');
           current.events.push({ stream_id: stream.id, kind: 'opened' });
@@ -293,12 +305,12 @@
           pushToast('Стрим розпочався. Посилання відкрито у браузері.', 'warn');
         }
 
-        // Багатоденні стрими: якщо ще не переглянуто і день уже не стартовий,
-        // відкриваємо стрим повторно один раз на день.
+        // Багатоденні стрими: якщо є непереглянуті хвилини або незабрані нагороди
+        // і день уже не стартовий, відкриваємо стрим повторно один раз на день.
         if (
           current.settings.auto_open_stream &&
-          !stream.watched &&
-          stamp > start + 60_000 &&
+          (!stream.watched || unclaimed.length > 0) &&
+          stamp > start &&
           stamp < finish &&
           today !== stream.starts_at.slice(0, 10) &&
           !current.dailyOpenEvents.some(
@@ -317,8 +329,7 @@
           current.settings.auto_mark_watched &&
           !stream.watched &&
           !hasEvent('completed_notified') &&
-          stamp >= finish &&
-          stamp <= finish + 60_000
+          stamp >= finish
         ) {
           const watchedMinutes = Math.max(0, Math.round((finish - start) / 60_000));
           await setWatched(stream.id, true, 'auto', watchedMinutes);
@@ -339,7 +350,7 @@
         for (const milestone of stream.rewards) {
           if (milestone.watch_minutes <= 0) continue;
           const reachedAt = start + milestone.watch_minutes * 60_000;
-          if (stamp < reachedAt || stamp > reachedAt + 60_000) continue;
+          if (stamp < reachedAt) continue;
           if (
             current.milestoneEvents.some(
               (event) => event.stream_id === stream.id && event.milestone_id === milestone.id,
