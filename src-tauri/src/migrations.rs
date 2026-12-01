@@ -40,5 +40,11 @@ pub fn all() -> Vec<Migration> {
             sql: include_str!("../migrations/006_viewing_sessions.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 7,
+            description: "notification marker for the main watch-time reward",
+            sql: include_str!("../migrations/007_main_events.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }

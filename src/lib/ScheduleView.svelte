@@ -2,12 +2,15 @@
   import Icon from './Icon.svelte';
   import { DEFAULT_TOKEN_ICON, deleteStream, setWatched } from './db';
   import { formatDate, formatTime, parseLocal } from './format';
-  import type { StreamRow, TokenType } from './types';
+  import { isStreamClaimed } from './claimed';
+  import type { MilestoneEvent, StreamRow, TokenType } from './types';
 
   interface Props {
     streams: StreamRow[];
     tokenTypes: TokenType[];
     hidePast: boolean;
+    milestoneEvents: MilestoneEvent[];
+    mainEvents: number[];
     now: number;
     onedit: (stream: StreamRow) => void;
     onadd: () => void;
@@ -15,7 +18,18 @@
     onmessage: (text: string, kind?: 'success' | 'warn' | 'error') => void;
   }
 
-  let { streams, tokenTypes, hidePast, now, onedit, onadd, onchanged, onmessage }: Props = $props();
+  let {
+    streams,
+    tokenTypes,
+    hidePast,
+    milestoneEvents,
+    mainEvents,
+    now,
+    onedit,
+    onadd,
+    onchanged,
+    onmessage,
+  }: Props = $props();
 
   const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
 
@@ -35,14 +49,7 @@
     const durationMinutes = Math.max(s.watch_minutes || 0, milestoneMinutes);
     return startOf(s) + durationMinutes * 60_000;
   };
-  function isFullyClaimed(s: StreamRow): boolean {
-    if (!s.watched) return false;
-    const threshold = Math.max(
-      s.watch_minutes || 0,
-      ...(s.rewards ?? []).map((reward) => reward.watch_minutes || 0),
-    );
-    return (s.watched_minutes ?? 0) >= threshold;
-  }
+  const isFullyClaimed = (s: StreamRow) => isStreamClaimed(s, milestoneEvents, mainEvents);
 
   const isLive = (s: StreamRow) => now >= startOf(s) && now <= finishOf(s);
   const isPast = (s: StreamRow) => finishOf(s) < now;
@@ -89,6 +96,7 @@
       list.push(s);
       byDate.set(key, list);
 
+      if (isFullyClaimed(s)) continue; // переглянутий стрим не позначає дні продовження
       const start = startOf(s);
       const finish = finishOf(s);
       if (!Number.isFinite(start) || !Number.isFinite(finish) || finish <= start) continue;
@@ -195,8 +203,8 @@
 </script>
 
 {#snippet row(stream: StreamRow)}
-  {@const live = isLive(stream)}
-  <article class="srow" class:is-live={live} class:done={stream.watched && !live} class:next={stream.id === nextId && !live}>
+  {@const live = isLive(stream) && !isFullyClaimed(stream)}
+  <article class="srow" class:is-live={live} class:done={isFullyClaimed(stream) && !live} class:next={stream.id === nextId && !live}>
     <div class="srow-when">
       <b>
         <span class="row-date">{formatDate(stream.starts_at)}</span>
@@ -234,8 +242,10 @@
     <div class="srow-state">
       {#if live}
         <span class="pill live">В ефірі</span>
-      {:else if stream.watched}
+      {:else if isFullyClaimed(stream)}
         <span class="pill ok"><Icon name="check" size={11} /> Переглянуто</span>
+      {:else if isPast(stream) && (stream.watched_minutes ?? 0) > 0}
+        <span class="pill warn">Частково</span>
       {:else if isPast(stream)}
         <span class="pill warn">Не відмічено</span>
       {:else}
@@ -317,7 +327,7 @@
             {#if cell.streams.length > 0}
               <i
                 class="cal-dot"
-                style={`background:${cell.key === selectedDate ? '#15171c' : cell.streams.some((s) => !s.watched) ? '#e8b84b' : '#4ec9a3'}`}
+                style={`background:${cell.key === selectedDate ? '#15171c' : cell.streams.some((s) => !isFullyClaimed(s)) ? '#e8b84b' : '#4ec9a3'}`}
               ></i>
             {:else if cell.ongoing.length > 0}
               <i class="cal-dot" style="background:#9a63ff"></i>

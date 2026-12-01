@@ -66,6 +66,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
     eventRows,
     milestoneEventRows,
     dailyOpenEventRows,
+    mainEventRows,
   ] = await Promise.all([
     db.select<TokenTypeRow[]>('SELECT * FROM token_types ORDER BY sort_order, id'),
     db.select<RewardDbRow[]>(
@@ -93,8 +94,14 @@ export async function loadSnapshot(): Promise<Snapshot> {
     ),
     db.select<Omit<StreamRow, 'tokens' | 'rewards'>[]>(
       `SELECT s.id, s.starts_at, s.ends_at, s.watch_minutes, s.custom_url, s.note,
-              CASE WHEN w.stream_id IS NULL THEN 0 ELSE 1 END AS watched,
+              CASE
+                WHEN w.stream_id IS NULL THEN 0
+                WHEN w.source = 'manual' THEN 1
+                WHEN COALESCE(w.watched_minutes, 0) > 0 THEN 1
+                ELSE 0
+              END AS watched,
               COALESCE(w.watched_minutes, 0) AS watched_minutes,
+              w.source AS watched_source,
               w.viewing_started_ms AS viewing_started_ms,
               w.last_tick_ms AS last_tick_ms
        FROM streams s
@@ -119,6 +126,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
     db.select<{ stream_id: number; day: string }[]>(
       'SELECT stream_id, day FROM stream_daily_open_events',
     ),
+    db.select<{ stream_id: number }[]>('SELECT stream_id FROM stream_main_events'),
   ]);
 
   const tokensByStream = new Map<number, StreamToken[]>();
@@ -152,6 +160,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
     events: eventRows,
     milestoneEvents: milestoneEventRows,
     dailyOpenEvents: dailyOpenEventRows,
+    mainEvents: mainEventRows.map((row) => row.stream_id),
   };
 }
 
@@ -234,6 +243,9 @@ export async function setWatched(
     );
   } else {
     await db.execute('DELETE FROM watched_streams WHERE stream_id = $1', [id]);
+    // Скидаємо події нагород, щоб після нового перегляду сповіщення спрацювали знову.
+    await db.execute('DELETE FROM stream_milestone_events WHERE stream_id = $1', [id]);
+    await db.execute('DELETE FROM stream_main_events WHERE stream_id = $1', [id]);
   }
 }
 
@@ -251,6 +263,11 @@ export async function recordMilestoneEvent(streamId: number, milestoneId: number
     `INSERT OR IGNORE INTO stream_milestone_events (stream_id, milestone_id) VALUES ($1, $2)`,
     [streamId, milestoneId],
   );
+}
+
+export async function recordMainEvent(streamId: number): Promise<void> {
+  const db = await getDb();
+  await db.execute(`INSERT OR IGNORE INTO stream_main_events (stream_id) VALUES ($1)`, [streamId]);
 }
 
 export async function recordDailyOpen(streamId: number, day: string): Promise<void> {
@@ -283,7 +300,7 @@ export async function tickViewingSession(streamId: number): Promise<number> {
   if (!row || !row.viewing_started_ms || !row.last_tick_ms) return 0;
 
   const now = Date.now();
-  if (now - row.last_tick_ms > 90_000) {
+  if (now - row.last_tick_ms > 180_000) {
     await db.execute(
       `UPDATE watched_streams
        SET viewing_started_ms = NULL, last_tick_ms = NULL
@@ -303,13 +320,6 @@ export async function tickViewingSession(streamId: number): Promise<number> {
        WHERE stream_id = $3`,
       [addMinutes, row.last_tick_ms + addMinutes * 60_000, streamId],
     );
-  } else {
-    await db.execute(
-      `UPDATE watched_streams
-       SET last_tick_ms = $1
-       WHERE stream_id = $2`,
-      [now, streamId],
-    );
   }
   return addMinutes;
 }
@@ -324,7 +334,7 @@ export async function stopViewingSession(streamId: number): Promise<number> {
 
   const now = Date.now();
   let addMinutes = 0;
-  if (now - row.last_tick_ms <= 90_000) {
+  if (now - row.last_tick_ms <= 180_000) {
     addMinutes = Math.floor((now - row.last_tick_ms) / 60_000);
   }
   await db.execute(

@@ -14,6 +14,7 @@
     loadSnapshot,
     recordDailyOpen,
     recordEvent,
+    recordMainEvent,
     recordMilestoneEvent,
     recoverViewingSessions,
     saveStream,
@@ -23,6 +24,7 @@
     tickViewingSession,
   } from './lib/db';
   import { formatCountdown, formatDate, formatTime, parseLocal } from './lib/format';
+  import { isStreamClaimed } from './lib/claimed';
   import type { Snapshot, StreamInput, StreamRow } from './lib/types';
 
   type ToastKind = 'success' | 'warn' | 'error';
@@ -66,8 +68,9 @@
   const tokenTypes = $derived(snapshot?.tokenTypes ?? []);
   const tokenById = $derived(new Map(tokenTypes.map((type) => [type.id, type])));
 
-  const liveStream = $derived(
-    streams.find((stream) => {
+  // Усі стрими, що зараз у ефірі (багатоденні вікна можуть перетинатися).
+  const liveStreams = $derived(
+    streams.filter((stream) => {
       const start = parseLocal(stream.starts_at);
       if (!Number.isFinite(start)) return false;
       const explicitEnd = stream.ends_at ? parseLocal(stream.ends_at) : Number.NaN;
@@ -80,7 +83,7 @@
         ? explicitEnd
         : start + durationMinutes * 60_000;
       return now >= start && now <= finish;
-    }) ?? null,
+    }),
   );
   const futureStreams = $derived(
     streams.filter((stream) => {
@@ -89,11 +92,21 @@
       return true;
     }),
   );
+  // Герой головної: перший стрим у ефірі, з якого ще є що забрати (а не просто перший,
+  // що потрапив у вікно — той може бути вже повністю забраний), потім найближчий майбутній.
+  const activeLiveStream = $derived(
+    liveStreams.find((stream) => !isFullyClaimed(stream)) ?? null,
+  );
   const heroStream = $derived.by(() => {
-    if (liveStream && !isFullyClaimed(liveStream)) return liveStream;
+    if (activeLiveStream) return activeLiveStream;
     const next = futureStreams.find((stream) => !isFullyClaimed(stream));
     if (next) return next;
-    return liveStream ?? futureStreams[0] ?? null;
+    return liveStreams[0] ?? futureStreams[0] ?? null;
+  });
+  // «В ефірі» для головної — лише якщо саме герой зараз у ефірі.
+  const liveStream = $derived.by(() => {
+    const hero = heroStream;
+    return hero && liveStreams.some((stream) => stream.id === hero.id) ? hero : null;
   });
   const upcomingPool = $derived(
     futureStreams.filter((stream) => stream.id !== heroStream?.id),
@@ -104,7 +117,11 @@
   const heroCountdown = $derived(
     heroStream ? formatCountdown(parseLocal(heroStream.starts_at) - now) : '—',
   );
-  const heroCountdownCaption = $derived(liveStream ? 'стрим уже триває' : 'до початку стриму');
+  const heroCountdownCaption = $derived(
+    heroStream && liveStream && heroStream.id === liveStream.id
+      ? 'стрим уже триває'
+      : 'до початку стриму',
+  );
   const RING_R = 38;
   const RING_LEN = 2 * Math.PI * RING_R;
   const liveThresholds = $derived.by(() => {
@@ -116,13 +133,7 @@
     }
     return [...set].sort((a, b) => a - b);
   });
-  const liveElapsedMin = $derived.by(() => {
-    if (!liveStream) return 0;
-    const base = Math.max(0, liveStream.watched_minutes ?? 0);
-    if (!liveStream.viewing_started_ms || !liveStream.last_tick_ms) return base;
-    const activeMinutes = Math.max(0, (now - (liveStream.last_tick_ms ?? now)) / 60_000);
-    return base + activeMinutes;
-  });
+  const liveElapsedMin = $derived(liveStream ? effectiveMinutes(liveStream, now) : 0);
   const liveTarget = $derived(
     liveThresholds.find((minutes) => liveElapsedMin < minutes) ??
       liveThresholds[liveThresholds.length - 1] ??
@@ -140,7 +151,11 @@
   const rewardTrack = $derived([...activeRewards, ...activeRewards, ...activeRewards]);
   const rewardStepPx = $derived((filmWidth - 10) / 2 + 10);
   const heroLabel = $derived(
-    liveStream ? 'Стрим триває' : futureStreams.length ? 'Найближчий стрим' : 'Останній стрим',
+    heroStream && liveStream && heroStream.id === liveStream.id
+      ? 'Стрим триває'
+      : futureStreams.length
+        ? 'Найближчий стрим'
+        : 'Останній стрим',
   );
 
   // У шапці показуємо лише ті жетони, для яких є стрими.
@@ -256,6 +271,16 @@
     );
   }
 
+  // Хвилини перегляду: збережені + поточна відкрита сесія (так само рахує кільце).
+  function effectiveMinutes(stream: StreamRow, at: number): number {
+    const base = Math.max(0, stream.watched_minutes ?? 0);
+    if (!stream.viewing_started_ms || !stream.last_tick_ms) return base;
+    const delta = at - stream.last_tick_ms;
+    // Сесія без тіків понад 3 хв (сон/закритий застосунок) не рахується — як і в базі.
+    if (delta > 180_000) return base;
+    return base + Math.max(0, delta / 60_000);
+  }
+
   function needsAttention(stream: StreamRow, current: Snapshot): boolean {
     return !stream.watched || unclaimedRewards(stream, current).length > 0;
   }
@@ -274,12 +299,7 @@
   }
 
   function isFullyClaimed(stream: StreamRow): boolean {
-    if (!stream.watched) return false;
-    const threshold = Math.max(
-      stream.watch_minutes || 0,
-      ...stream.rewards.map((reward) => reward.watch_minutes || 0),
-    );
-    return (stream.watched_minutes ?? 0) >= threshold;
+    return isStreamClaimed(stream, snapshot?.milestoneEvents ?? [], snapshot?.mainEvents ?? []);
   }
 
   function streamTokenSrc(stream: StreamRow): string {
@@ -365,8 +385,15 @@
     }
   }
 
+  let lastEventSoundAt = 0;
   async function play(kind: 'start' | 'finish' | 'milestone' | 'hover', enabled: boolean) {
     if (!enabled) return;
+    if (kind === 'hover') {
+      // Windows PlaySound грає один звук за раз: не обриваємо сповіщення наведенням.
+      if (Date.now() - lastEventSoundAt < 3000) return;
+    } else {
+      lastEventSoundAt = Date.now();
+    }
     try {
       await api.playSound(kind);
     } catch {
@@ -459,20 +486,26 @@
 
         if (
           current.settings.auto_mark_watched &&
-          !stream.watched &&
+          stream.watched_source !== 'manual' &&
           !hasEvent('completed_notified') &&
           stamp >= finish
         ) {
+          // Дробову частину хвилини з відкритої сесії теж враховуємо (інакше 14.9 хв ≠ «15»).
+          const effective = effectiveMinutes(stream, stamp);
           if (viewingStreamId === stream.id) {
-            const added = await stopViewingSession(stream.id);
-            stream.watched_minutes = (stream.watched_minutes ?? 0) + added;
+            await stopViewingSession(stream.id);
             viewingStreamId = null;
           }
-          const watchedMinutes = Math.max(0, stream.watched_minutes ?? 0);
+          const watchedMinutes = Math.max(
+            0,
+            Math.round(Math.max(effective, stream.watched_minutes ?? 0)),
+          );
+          stream.viewing_started_ms = null;
+          stream.last_tick_ms = null;
           await setWatched(stream.id, true, 'auto', watchedMinutes);
           await recordEvent(stream.id, 'completed_notified');
           current.events.push({ stream_id: stream.id, kind: 'completed_notified' });
-          stream.watched = true;
+          stream.watched = watchedMinutes > 0;
           stream.watched_minutes = watchedMinutes;
           changed = true;
           await play('finish', current.settings.play_event_sounds);
@@ -484,10 +517,31 @@
           pushToast('Стрим завершено. Не забудьте забрати Drops.', 'success');
         }
 
+        const minutesNow = effectiveMinutes(stream, stamp);
+        // Ручна позначка або давно завершений стрим: події фіксуємо тихо, без звуку й сповіщень.
+        const quiet = stream.watched_source === 'manual' || stamp > finish + 600_000;
+
+        const mainTarget = stream.watch_minutes || 0;
+        if (mainTarget > 0 && minutesNow >= mainTarget && !current.mainEvents.includes(stream.id)) {
+          await recordMainEvent(stream.id);
+          current.mainEvents.push(stream.id);
+          changed = true;
+          if (!quiet) {
+            const sum = stream.tokens.reduce((total, token) => total + token.amount, 0);
+            const label = sum > 0 ? `+${sum} жетонів` : 'Основна нагорода';
+            await play('milestone', current.settings.play_event_sounds);
+            try {
+              await api.notify('Нагорода за перегляд', label);
+            } catch {
+              // Системні сповіщення можуть бути вимкнені користувачем.
+            }
+            pushToast(`Час перегляду ${mainTarget} хв: ${label}`, 'success');
+          }
+        }
+
         for (const milestone of stream.rewards) {
           if (milestone.watch_minutes <= 0) continue;
-          if (!stream.watched) continue;
-          if ((stream.watched_minutes ?? 0) < milestone.watch_minutes) continue;
+          if (minutesNow < milestone.watch_minutes) continue;
           if (
             current.milestoneEvents.some(
               (event) => event.stream_id === stream.id && event.milestone_id === milestone.id,
@@ -498,6 +552,7 @@
           await recordMilestoneEvent(stream.id, milestone.id);
           current.milestoneEvents.push({ stream_id: stream.id, milestone_id: milestone.id });
           changed = true;
+          if (quiet) continue;
           await play('milestone', current.settings.play_event_sounds);
           const label = milestone.kind === 'tokens'
             ? `+${milestone.amount} жетонів`
@@ -586,6 +641,21 @@
     document.addEventListener('visibilitychange', wakeHandler);
     window.addEventListener('focus', wakeHandler);
 
+    let lastHoverAt = 0;
+    const hoverSelector = 'button, a, [role="button"]';
+    const hoverHandler = (event: PointerEvent) => {
+      if (!snapshot?.settings.play_hover_sound || event.pointerType === 'touch') return;
+      const el = (event.target as Element | null)?.closest?.(hoverSelector);
+      if (!el || (el as HTMLButtonElement).disabled) return;
+      const from = (event.relatedTarget as Element | null)?.closest?.(hoverSelector);
+      if (from === el) return;
+      const t = performance.now();
+      if (t - lastHoverAt < 90) return;
+      lastHoverAt = t;
+      void play('hover', true);
+    };
+    document.addEventListener('pointerover', hoverHandler);
+
     const viewingTimer = window.setInterval(() => {
       if (viewingStreamId === null) return;
       const stream = streams.find((item) => item.id === viewingStreamId);
@@ -626,7 +696,7 @@
       void tickViewingSession(stream.id).then((added) => {
         if (added > 0) void reload();
       });
-    }, 60_000);
+    }, 15_000);
 
     const beforeUnloadHandler = () => {
       if (viewingStreamId !== null) void stopViewingSession(viewingStreamId);
@@ -642,6 +712,7 @@
       document.removeEventListener('visibilitychange', wakeHandler);
       window.removeEventListener('focus', wakeHandler);
       window.removeEventListener('beforeunload', beforeUnloadHandler);
+      document.removeEventListener('pointerover', hoverHandler);
       window.clearInterval(clockTimer);
       window.clearInterval(scheduleTimer);
       window.clearInterval(tokenTimer);
@@ -701,9 +772,9 @@
       <div>
         <div class="kicker">
           {heroLabel}
-          {#if heroStream?.watched}
+          {#if heroStream && isFullyClaimed(heroStream)}
             <span class="live">Переглянуто</span>
-          {:else if liveStream}
+          {:else if liveStream && heroStream?.id === liveStream.id}
             <span class="live">В ефірі</span>
           {:else if heroStream}
             <span class="live">Очікування</span>
@@ -754,7 +825,7 @@
         <div class="digits">{heroCountdown}</div>
         <small>{heroCountdownCaption}</small>
         <div class="line"></div>
-      {#if liveStream && liveTarget}
+      {#if liveStream && liveStream.id === heroStream?.id && liveTarget}
         <div class="ring" title={`До нагороди: ${formatCountdown(Math.max(0, (liveTarget - liveElapsedMin) * 60_000))}`}>
           <div class="ring-box">
             <svg viewBox="0 0 90 90" aria-hidden="true">
@@ -769,7 +840,7 @@
               />
             </svg>
             <div class="ring-text">
-              <span class="ring-num">{Math.max(0, Math.ceil(liveTarget - liveElapsedMin))}</span>
+              <span class="ring-num">{liveTarget}</span>
               <span class="ring-unit">ХВ</span>
             </div>
           </div>
@@ -908,10 +979,15 @@
               streams={snapshot.streams}
               tokenTypes={snapshot.tokenTypes}
               hidePast={settings.hide_past_streams}
+              milestoneEvents={snapshot.milestoneEvents}
+              mainEvents={snapshot.mainEvents}
               {now}
               onedit={editStream}
               onadd={openNewStream}
-              onchanged={() => reload()}
+              onchanged={async () => {
+                await reload();
+                void processSchedule();
+              }}
               onmessage={pushToast}
             />
           {:else if view === 'rewards'}
