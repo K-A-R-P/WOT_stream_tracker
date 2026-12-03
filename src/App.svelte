@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
+  import { getCurrentWindow } from '@tauri-apps/api/window';
   import { fly } from 'svelte/transition';
   import Icon from './lib/Icon.svelte';
   import RewardsView from './lib/RewardsView.svelte';
@@ -724,6 +725,21 @@
   });
 </script>
 
+<div class="bars top titlebar" data-tauri-drag-region>
+  <span class="tb-title" data-tauri-drag-region>WOT STREAM TRACKER</span>
+  <div class="tb-btns">
+    <button type="button" aria-label="Свернуть" onclick={() => void getCurrentWindow().minimize()}>
+      <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.2" fill="none" /></svg>
+    </button>
+    <button type="button" aria-label="Развернуть" onclick={() => void getCurrentWindow().toggleMaximize()}>
+      <svg width="12" height="12" viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2" fill="none" /></svg>
+    </button>
+    <button type="button" class="x" aria-label="Закрыть" onclick={() => void getCurrentWindow().close()}>
+      <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.2" fill="none" /></svg>
+    </button>
+  </div>
+</div>
+
 {#if !snapshot && loading}
   <div class="loading-screen">
     <div>
@@ -742,7 +758,6 @@
     </div>
   </div>
 {:else}
-  <div class="bars top"></div>
   <div class="bars bottom"></div>
 
   <div class="shell" class:fixed={view !== 'home'}>
@@ -934,7 +949,7 @@
               style={`transform: translateX(-${rewardStep * rewardStepPx}px)`}
             >
               {#each rewardTrack as reward, index (index)}
-                <div class="shot">
+                <div class="shot" class:unlocked={reward.unlocked}>
                   <div class="sh-head">
                     <img src={reward.token_icon} alt="" />
                     <span>{reward.name}</span>

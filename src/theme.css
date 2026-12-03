@@ -24,8 +24,17 @@ body::after {
 .bars.top { top: 0; } .bars.bottom { bottom: 0; }
 .bars::after { content: ''; position: absolute; left: 0; right: 0; height: 1px; background: rgba(232,184,75,.26); }
 .bars.top::after { bottom: 0; } .bars.bottom::after { top: 0; }
+/* Верхняя полоса = заголовок окна (системная рамка отключена) */
+.bars.top { height: 32px; }
+.titlebar { pointer-events: auto; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding-left: 14px; }
+.tb-title { font-family: Impact, "Segoe UI", sans-serif; font-size: 12px; letter-spacing: .14em; color: rgba(243,245,248,.55); pointer-events: none; }
+.tb-btns { display: flex; height: 100%; }
+.tb-btns button { width: 46px; height: 100%; display: grid; place-items: center; border: 0; background: none; color: rgba(243,245,248,.6); cursor: pointer; transition: background .12s, color .12s; }
+.tb-btns button:hover { background: rgba(255,255,255,.08); color: #fff; }
+.tb-btns .x:hover { background: #e5484d; color: #fff; }
 
-.shell { position: relative; z-index: 1; min-height: 100vh; padding: 50px 42px 44px; display: flex; flex-direction: column; gap: 22px; }
+
+.shell { position: relative; z-index: 1; min-height: 100vh; padding: 58px 42px 44px; display: flex; flex-direction: column; gap: 22px; }
 
 .display { font-family: Impact, "Segoe UI", sans-serif; text-transform: uppercase; letter-spacing: .04em; }
 header { display: flex; align-items: center; justify-content: space-between; }
@@ -55,8 +64,12 @@ h1 { margin: 12px 0 2px; font-size: 42px; font-weight: 700; line-height: 1; lett
 .badge-extra { width: 102px; background: rgba(255,107,61,.18); border: 1px solid rgba(255,107,61,.5); color: #ffb08f; }
 .badge-mile-time { width: 102px; background: #1b212a; border: 1px solid rgba(232,184,75,.35); color: #e8b84b; font-variant-numeric: tabular-nums; }
 .extra-text { font-family: "Segoe UI", sans-serif; color: rgba(243,245,248,.72); font-size: 11px; letter-spacing: .03em; }
-.cta { margin-top: 24px; display: inline-block; padding: 9px 16px; background: #e8b84b; color: #15171c; font-family: "Segoe UI", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; transform: skewX(-8deg); cursor: pointer; border: 0; }
+.cta { margin-top: 24px; display: inline-block; padding: 9px 16px; background: #e8b84b; color: #15171c; font-family: "Segoe UI", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; transform: skewX(-8deg); cursor: pointer; border: 0; transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease; }
 .cta span { display: inline-block; transform: skewX(8deg); }
+.cta:hover { background: #f0c35f; box-shadow: 0 0 0 1px rgba(232,184,75,.35), 0 8px 24px rgba(232,184,75,.25); transform: skewX(-8deg) translateY(-1px); }
+.cta:active { background: #dca93a; box-shadow: 0 2px 8px rgba(232,184,75,.18); transform: skewX(-8deg) translateY(1px); transition-duration: .08s; }
+.cta:focus-visible { outline: 2px solid rgba(232,184,75,.75); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .cta { transition: none; } .cta:hover, .cta:active { transform: skewX(-8deg); } }
 
 .clock { text-align: right; }
 .clock .digits { font-family: Impact, "Segoe UI", sans-serif; font-size: 46px; line-height: .95; color: #fff; text-shadow: 3px 3px 0 #e8b84b, 0 0 36px rgba(232,184,75,.28); }
@@ -101,10 +114,16 @@ h1 { margin: 12px 0 2px; font-size: 42px; font-weight: 700; line-height: 1; lett
 .sh-head { display: flex; align-items: center; gap: 7px; }
 .sh-head img { width: 16px; height: 16px; aspect-ratio: 1/1; object-fit: contain; }
 .sh-head span { font-family: "Segoe UI", sans-serif; font-size: 13px; font-weight: 800; letter-spacing: .02em; }
-.sh-img { height: 86px; margin-top: 9px; background-color: rgba(255,255,255,.035); background-position: center; background-repeat: no-repeat; background-size: contain; border: 1px solid rgba(255,255,255,.07); }
+.sh-img { height: 86px; margin-top: 9px; background-color: rgba(255,255,255,.035); background-position: center; background-repeat: no-repeat; background-size: contain; border: 1px solid rgba(255,255,255,.07); transition: filter .35s ease, opacity .35s ease; }
 .sh-foot { margin-top: 6px; text-align: right; font-family: "Segoe UI", sans-serif; color: rgba(243,245,248,.7); font-size: 10px; font-weight: 700; letter-spacing: .06em; }
 .sh-bar { height: 4px; margin-top: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
 .sh-bar i { display: block; height: 100%; width: 3%; background: linear-gradient(90deg, #2f7fff, #43e8ff); box-shadow: 0 0 10px rgba(67,232,255,.45); }
+/* Награда ещё не открыта — приглушаем только арт, текст и жетон остаются цветными */
+.shot:not(.unlocked) .sh-img { filter: grayscale(.65) brightness(.72) contrast(.95); opacity: .85; }
+.shot:not(.unlocked) .sh-head span { color: rgba(243,245,248,.72); }
+.shot:not(.unlocked) .sh-foot { color: rgba(243,245,248,.5); }
+.shot.unlocked .sh-img { filter: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .sh-img { transition: none; } }
 .lower > div:first-child,
 .film-zone { position: relative; padding-bottom: 24px; }
 .upcoming-footer { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 14px; height: 18px; }
@@ -128,7 +147,7 @@ h1 { margin: 12px 0 2px; font-size: 42px; font-weight: 700; line-height: 1; lett
 .milestone-actions .btn { width: 100%; justify-content: center; }
 
 @media (max-width: 1100px) {
-  .shell { padding: 34px 22px; }
+  .shell { padding: 42px 22px 34px; }
   .lower { grid-template-columns: 1fr; }
   .stage { grid-template-columns: 1fr; }
   .clock { text-align: left; }

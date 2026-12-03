@@ -22,7 +22,9 @@
         "resizable": true,
         "center": true,
         "dragDropEnabled": false,
-        "backgroundColor": "#0B0F14"
+        "backgroundColor": "#0B0F14",
+        "decorations": false,
+        "shadow": true
       }
     ],
     "security": {
@@ -31,12 +33,16 @@
   },
   "plugins": {
     "sql": {
-      "preload": ["sqlite:wot_stream.db"]
+      "preload": [
+        "sqlite:wot_stream.db"
+      ]
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -48,7 +54,11 @@
         "type": "downloadBootstrapper"
       },
       "nsis": {
-        "languages": ["Russian", "English", "Ukrainian"],
+        "languages": [
+          "Russian",
+          "English",
+          "Ukrainian"
+        ],
         "displayLanguageSelector": true,
         "installMode": "currentUser"
       }
