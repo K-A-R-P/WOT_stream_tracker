@@ -1,0 +1,22 @@
+/* Власні тултипи — темні, із золотою рамкою */
+.wt-tip {
+  position: fixed;
+  z-index: 9999;
+  left: 0;
+  top: 0;
+  max-width: 280px;
+  padding: 7px 11px;
+  color: #f3f5f8;
+  background: rgba(8, 11, 16, .97);
+  border: 1px solid rgba(232, 184, 75, .68);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(0, 0, 0, .5);
+  font: 700 11px/1.45 "Segoe UI", sans-serif;
+  letter-spacing: .02em;
+  white-space: pre-line;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity .14s ease, transform .14s ease;
+}
+.wt-tip.on { opacity: 1; transform: translateY(0); }
+.no-anim .wt-tip { transition: none; }

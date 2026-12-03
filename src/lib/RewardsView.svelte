@@ -1,5 +1,7 @@
 <script lang="ts">
   import RewardsEditor from './RewardsEditor.svelte';
+  import Icon from './Icon.svelte';
+  import { pluralTokens } from './format';
   import type { RewardRow, TokenType } from './types';
 
   interface Props {
@@ -42,6 +44,13 @@
             <div class="sh-bar">
               <i style={`width:${Math.min(100, Math.round((Number(reward.collected) / reward.cost) * 100))}%`}></i>
             </div>
+            {#if !reward.unlocked}
+              {@const missing = Math.max(0, reward.cost - Number(reward.collected))}
+              <div class="lock-hint">
+                <i><Icon name="lock" size={18} /></i>
+                <span>Не вистачає {missing} {pluralTokens(missing)}</span>
+              </div>
+            {/if}
           </div>
         {/each}
       </div>

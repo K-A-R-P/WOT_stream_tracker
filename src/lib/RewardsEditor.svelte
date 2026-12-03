@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import { tooltip } from './tooltip';
   import { DEFAULT_REWARD_ICON, DEFAULT_TOKEN_ICON, deleteReward, saveReward } from './db';
   import type { RewardRow, TokenType } from './types';
 
@@ -144,14 +145,14 @@
           type="datetime-local"
           bind:value={item.expires_at}
           aria-label="Кінець дії нагороди"
-          title="Після цього часу нагорода зникне"
+          use:tooltip={'Після цього часу нагорода зникне'}
         />
-        <label class="btn ghost upload-btn" title="Завантажити PNG нагороди">
+        <label class="btn ghost upload-btn" use:tooltip={'Завантажити PNG нагороди'}>
           <Icon name="plus" size={13} />
           PNG
           <input type="file" accept="image/png" onchange={(event) => uploadIcon(index, event)} />
         </label>
-        <button class="icon-btn small" type="button" onclick={() => remove(index)} title="Видалити">
+        <button class="icon-btn small" type="button" onclick={() => remove(index)} use:tooltip={'Видалити'}>
           <Icon name="trash" size={14} />
         </button>
       </div>

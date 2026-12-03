@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import { tooltip } from './tooltip';
   import { DEFAULT_TOKEN_ICON, deleteStream, setWatched } from './db';
   import { formatDate, formatTime, parseLocal } from './format';
   import { isStreamClaimed } from './claimed';
@@ -247,20 +248,20 @@
         <button
           class="ibtn"
           type="button"
-          title={stream.watched ? 'Зняти позначку' : 'Позначити переглянутим'}
+          use:tooltip={stream.watched ? 'Зняти позначку' : 'Позначити переглянутим'}
           onclick={() => void toggleWatched(stream)}
         >
           <Icon name={stream.watched ? 'refresh' : 'check'} size={14} />
         </button>
       {/if}
-      <button class="ibtn" type="button" title="Редагувати" onclick={() => onedit(stream)}>
+      <button class="ibtn" type="button" use:tooltip={'Редагувати'} onclick={() => onedit(stream)}>
         <Icon name="pencil" size={14} />
       </button>
       <button
         class="ibtn"
         class:armed={confirmId === stream.id}
         type="button"
-        title="Видалити"
+        use:tooltip={'Видалити'}
         onclick={() => void removeStream(stream)}
       >
         {#if confirmId === stream.id}Точно?{:else}<Icon name="trash" size={14} />{/if}
@@ -280,11 +281,11 @@
 <div class="sched">
   <aside class="panel cal">
     <div class="cal-head">
-      <button class="cal-nav" type="button" title="Попередній місяць" onclick={() => (monthIndex -= 1)}>
+      <button class="cal-nav" type="button" use:tooltip={'Попередній місяць'} onclick={() => (monthIndex -= 1)}>
         <span class="rotate-left"><Icon name="chevron" size={14} /></span>
       </button>
       <div class="cal-title display">{cal.label}</div>
-      <button class="cal-nav" type="button" title="Наступний місяць" onclick={() => (monthIndex += 1)}>
+      <button class="cal-nav" type="button" use:tooltip={'Наступний місяць'} onclick={() => (monthIndex += 1)}>
         <Icon name="chevron" size={14} />
       </button>
     </div>
@@ -306,7 +307,7 @@
             class:today={cell.key === todayKey}
             type="button"
             disabled={cell.streams.length === 0}
-            title={cell.streams.length
+            use:tooltip={cell.streams.length
               ? `Початок: ${cell.streams.map((s) => formatTime(s.starts_at)).join(', ')}`
               : cell.ongoing.length
                 ? 'Триває стрим з попереднього дня'

@@ -1,0 +1,123 @@
+/* Смуга віх на головному екрані */
+.milestone-bar { margin-top: 20px; max-width: 100%; }
+
+.bar-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.bar-inner { position: relative; height: 96px; }
+
+.bar-rail {
+  position: absolute;
+  left: var(--rail-inset);
+  right: var(--rail-inset);
+  top: 50px;
+  height: 3px;
+  background: rgba(255,255,255,.12);
+  border-radius: 2px;
+}
+.bar-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #8a5f1e, #e8b84b 62%, #ffd76a);
+  box-shadow: 0 0 14px rgba(232,184,75,.55);
+  transition: width .6s cubic-bezier(.2,.8,.2,1);
+}
+
+.bar-nodes {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--nodes), 1fr);
+}
+.bar-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.bar-card {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 42px;
+  padding: 0 3px 8px;
+}
+.bar-prize {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 8px;
+  overflow: hidden;
+  color: rgba(243,245,248,.8);
+  background: rgba(8,11,16,.72);
+  border: 1px solid rgba(255,255,255,.13);
+  font: 700 10px "Segoe UI", sans-serif;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: border-color .3s ease, background .3s ease, color .3s ease, box-shadow .3s ease;
+}
+.bar-prize img { width: 16px; height: 16px; object-fit: contain; flex: 0 0 auto; }
+.bar-prize b { color: #e8b84b; font-family: var(--font-display); font-size: 12px; font-weight: 800; }
+.bar-name { overflow: hidden; text-overflow: ellipsis; }
+
+.bar-dot {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #0a0e13;
+  border: 2px solid rgba(255,255,255,.24);
+  font-size: 10px;
+  font-weight: 900;
+  color: #15171c;
+  transition: background .3s ease, border-color .3s ease, box-shadow .3s ease;
+}
+.bar-time {
+  margin-top: 8px;
+  color: rgba(243,245,248,.55);
+  font: 800 11px var(--font-display);
+  letter-spacing: .12em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: color .3s ease;
+}
+
+.bar-node.done .bar-prize { border-color: rgba(78,201,163,.36); background: rgba(78,201,163,.09); }
+.bar-node.done .bar-prize b { color: #a9e7d3; }
+.bar-node.done .bar-dot {
+  background: linear-gradient(135deg, #ffd76a, #e8b84b);
+  border-color: #ffe6a0;
+  box-shadow: 0 0 14px rgba(232,184,75,.62);
+}
+.bar-node.done .bar-dot::after { content: "✓"; }
+.bar-node.done .bar-time { color: #e8b84b; }
+
+.bar-node.next .bar-prize {
+  color: #ffd76a;
+  background: rgba(232,184,75,.13);
+  border-color: rgba(232,184,75,.75);
+  box-shadow: 0 0 18px rgba(232,184,75,.17);
+}
+.bar-node.next .bar-prize b { color: #ffd76a; }
+.bar-node.next .bar-dot { border-color: #e8b84b; animation: barDotPulse 1.7s ease-out infinite; }
+.bar-node.next .bar-time { color: #ffd76a; }
+
+@keyframes barDotPulse {
+  0% { box-shadow: 0 0 0 0 rgba(232,184,75,.55); }
+  70% { box-shadow: 0 0 0 9px rgba(232,184,75,0); }
+  100% { box-shadow: 0 0 0 0 rgba(232,184,75,0); }
+}
+
+.no-anim .bar-fill,
+.no-anim .bar-prize,
+.no-anim .bar-dot,
+.no-anim .bar-time { transition: none; }
+.no-anim .bar-node.next .bar-dot { animation: none; }
+
+@media (max-width: 920px) {
+  .milestone-bar { margin-top: 16px; }
+}

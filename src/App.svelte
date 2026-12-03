@@ -5,6 +5,7 @@
   import { fly } from 'svelte/transition';
   import Achievement from './lib/Achievement.svelte';
   import Icon from './lib/Icon.svelte';
+  import MilestoneBar from './lib/MilestoneBar.svelte';
   import RewardsView from './lib/RewardsView.svelte';
   import ScheduleView from './lib/ScheduleView.svelte';
   import SettingsView from './lib/SettingsView.svelte';
@@ -24,9 +25,10 @@
     stopViewingSession,
     tickViewingSession,
   } from './lib/db';
-  import { formatCountdown, formatDate, formatTime, parseLocal } from './lib/format';
+  import { formatCountdown, formatDate, formatTime, parseLocal, pluralTokens } from './lib/format';
   import { isStreamClaimed } from './lib/claimed';
   import { tilt } from './lib/tilt';
+  import { tooltip } from './lib/tooltip';
   import type { Snapshot, StreamInput, StreamRow } from './lib/types';
 
   type ToastKind = 'success' | 'warn' | 'error';
@@ -129,20 +131,18 @@
       ? 'стрим уже триває'
       : 'до початку стриму',
   );
-  const liveThresholds = $derived.by(() => {
-    if (!liveStream) return [] as number[];
-    const set = new Set<number>();
-    for (const reward of liveStream.rewards) {
-      if ((reward.watch_minutes || 0) > 0) set.add(reward.watch_minutes);
-    }
-    return [...set].sort((a, b) => a - b);
-  });
   const liveElapsedMin = $derived(liveStream ? effectiveMinutes(liveStream, now) : 0);
-  const liveTarget = $derived(
-    liveThresholds.find((minutes) => liveElapsedMin < minutes) ??
-      liveThresholds[liveThresholds.length - 1] ??
-      0,
-  );
+  const liveTarget = $derived.by(() => {
+    if (!liveStream) return 0;
+    const thresholds = [...new Set(
+      liveStream.rewards
+        .filter((reward) => (reward.watch_minutes || 0) > 0)
+        .map((reward) => reward.watch_minutes),
+    )].sort((a, b) => a - b);
+    return thresholds.find((minutes) => liveElapsedMin < minutes) ??
+      thresholds[thresholds.length - 1] ??
+      0;
+  });
   const liveProgress = $derived(liveTarget ? Math.min(1, liveElapsedMin / liveTarget) : 0);
 
 
@@ -846,14 +846,14 @@
 
   <div class="shell" class:fixed={view !== 'home'}>
     <header>
-      <button class="brand brand-btn" type="button" title="На головну" onclick={() => go('home')}>
+      <button class="brand brand-btn" type="button" use:tooltip={'На головну'} onclick={() => go('home')}>
         <div class="mark"><img class="brand-tank" src="/tank.svg" alt="" /></div>
         <div>
           <b>WOT Stream Tracker</b>
           <span>Розклад стримів з Twich Drops для World of Tanks</span>
         </div>
       </button>
-      <div class="score" title={rotatingToken?.name ?? ''}>
+      <div class="score" use:tooltip={rotatingToken?.name ?? ''}>
         {#if rotatingToken}
           <div class="side">
             <img src={rotatingToken.icon} alt="" />
@@ -896,20 +896,11 @@
         </h1>
         {#if heroStream}
           <div class="start-time">{formatTime(heroStream.starts_at)}</div>
-          <div class="badges">
-            {#each tokenMilestones(heroStream) as milestone, i (milestone.id)}
-              <span class={`badge ${i === 0 ? 'badge-time' : 'badge-mile-time'}`}>{milestone.watch_minutes} ХВ</span>
-              <span class="badge badge-token">
-                <img src={tokenSrc(milestone.token_type_id ?? 0)} alt="" />
-                {milestone.amount}
-              </span>
-            {/each}
-          </div>
-          {#if rewardMilestones(heroStream).length}
-            <div class="meta" style="margin-top: 11px">
-              НАГОРОДИ: {rewardMilestones(heroStream).length}
-            </div>
-          {/if}
+          <MilestoneBar
+            stream={heroStream}
+            watched={effectiveMinutes(heroStream, now)}
+            {tokenSrc}
+          />
           {#if liveStream && liveStream.id === heroStream?.id}
             <button class="cta" type="button" onclick={() => void openStream(heroStream!)}>
               <span>Відкрити стрім →</span>
@@ -927,7 +918,7 @@
         <small>{heroCountdownCaption}</small>
         <div class="line"></div>
       {#if liveStream && liveStream.id === heroStream?.id && liveTarget}
-        <div class="ring" title={`До нагороди: ${formatCountdown(Math.max(0, (liveTarget - liveElapsedMin) * 60_000))}`}>
+        <div class="ring" use:tooltip={`До нагороди: ${formatCountdown(Math.max(0, (liveTarget - liveElapsedMin) * 60_000))}`}>
           <div class="ring-box" class:burst>
             <svg viewBox="0 0 160 160" aria-hidden="true">
               <defs>
@@ -972,11 +963,6 @@
                 <span class="ring-unit">до {liveTarget} хв</span>
               {/if}
             </div>
-          </div>
-          <div class="pips">
-            {#each liveThresholds as threshold (threshold)}
-              <span class="pip" class:done={liveElapsedMin >= threshold} class:cur={threshold === liveTarget && liveElapsedMin < threshold}>{threshold}</span>
-            {/each}
           </div>
         </div>
       {/if}
@@ -1072,6 +1058,13 @@
                       style={`width:${Math.min(100, Math.round((Number(reward.collected) / reward.cost) * 100))}%`}
                     ></i>
                   </div>
+                  {#if !reward.unlocked}
+                    {@const missing = Math.max(0, reward.cost - Number(reward.collected))}
+                    <div class="lock-hint">
+                      <i><Icon name="lock" size={18} /></i>
+                      <span>Не вистачає {missing} {pluralTokens(missing)}</span>
+                    </div>
+                  {/if}
                 </div>
               {/each}
             </div>

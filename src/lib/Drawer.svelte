@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import Icon from './Icon.svelte';
+  import { tooltip } from './tooltip';
 
   interface Props {
     title: string;
@@ -41,7 +42,7 @@
       <div class="drawer-kicker">{subtitle || 'Редагування'}</div>
       <h2 class="drawer-title display">{title}</h2>
     </div>
-    <button class="ibtn" type="button" onclick={onclose} title="Закрити (Esc)">
+    <button class="ibtn" type="button" onclick={onclose} use:tooltip={'Закрити (Esc)'}>
       <Icon name="close" size={15} />
     </button>
   </div>

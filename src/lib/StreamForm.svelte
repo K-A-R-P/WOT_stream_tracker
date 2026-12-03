@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import Drawer from './Drawer.svelte';
+  import { tooltip } from './tooltip';
   import { DEFAULT_REWARD_ICON, DEFAULT_TOKEN_ICON } from './db';
   import { isHttpUrl, localInputNow } from './format';
   import type { StreamInput, StreamRewardInput, StreamRow, TokenType } from './types';
@@ -181,7 +182,7 @@
           bind:value={customUrl}
           placeholder="Залишайте порожнім, щоб використовувати глобальне"
         />
-        <button class="icon-btn small" type="button" onclick={pasteUrl} title="Вставити з буфера">
+        <button class="icon-btn small" type="button" onclick={pasteUrl} use:tooltip={'Вставити з буфера'}>
           <Icon name="paste" size={15} />
         </button>
       </div>
@@ -221,7 +222,7 @@
             {:else}
               <input class="input" bind:value={reward.name} placeholder="Наприклад, камуфляж" aria-label="Нагорода" />
             {/if}
-            <button class="icon-btn small" type="button" onclick={() => removeReward(index)} title="Видалити">
+            <button class="icon-btn small" type="button" onclick={() => removeReward(index)} use:tooltip={'Видалити'}>
               <Icon name="trash" size={14} />
             </button>
           </div>

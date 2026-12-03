@@ -36,6 +36,14 @@ export function formatCountdown(ms: number): string {
   return `${minutes} хв`;
 }
 
+export function pluralTokens(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'жетон';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'жетони';
+  return 'жетонів';
+}
+
 export function localInputNow(): string {
   const now = new Date();
   const offset = now.getTimezoneOffset() * 60_000;

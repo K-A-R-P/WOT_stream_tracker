@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tooltip } from './tooltip';
+
   interface Props {
     src: string;
     amount: number;
@@ -9,7 +11,7 @@
   let { src, amount, label = 'Жетон', color = 'var(--gold)' }: Props = $props();
 </script>
 
-<span class="chip" title={label}>
+<span class="chip" use:tooltip={label}>
   <img class="token-icon" src={src} alt="" />
   <strong style={color ? `color:${color}` : undefined}>{amount}</strong>
 </span>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import { tooltip } from './tooltip';
   import { DEFAULT_TOKEN_ICON, deleteTokenType, saveTokenType } from './db';
   import type { TokenType, TokenTypeInput } from './types';
 
@@ -122,12 +123,12 @@
       <div class="editor-item token-editor">
         <div class="token-editor-main">
           <input class="input" bind:value={item.name} aria-label="Назва типу жетона" />
-          <label class="btn ghost upload-btn" title="Завантажити власний PNG">
+          <label class="btn ghost upload-btn" use:tooltip={'Завантажити власний PNG'}>
             <Icon name="plus" size={13} />
             PNG
             <input type="file" accept="image/png" onchange={(event) => uploadIcon(index, event)} />
           </label>
-          <button class="icon-btn small" type="button" onclick={() => remove(index)} title="Видалити">
+          <button class="icon-btn small" type="button" onclick={() => remove(index)} use:tooltip={'Видалити'}>
             <Icon name="trash" size={14} />
           </button>
         </div>
@@ -138,7 +139,7 @@
               class="icon-option"
               class:selected={item.icon === icon.src}
               type="button"
-              title={icon.label}
+              use:tooltip={icon.label}
               aria-label={icon.label}
               aria-pressed={item.icon === icon.src}
               onclick={() => (item.icon = icon.src)}

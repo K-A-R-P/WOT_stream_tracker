@@ -25,6 +25,7 @@ export type IconName =
   | 'search'
   | 'info'
   | 'shield'
+  | 'lock'
   | 'star'
   | 'crown'
   | 'drop'
