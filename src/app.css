@@ -1174,7 +1174,7 @@ textarea:focus-visible {
 
 .token-editor-main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 42px 62px 34px;
+  grid-template-columns: minmax(0, 1fr) 62px 34px;
   gap: 8px;
   align-items: center;
 }
@@ -1218,7 +1218,7 @@ textarea:focus-visible {
 }
 
 .editor-item.reward-editor {
-  grid-template-columns: 36px minmax(0, 1.2fr) 84px 68px 170px 62px 34px;
+  grid-template-columns: 36px minmax(0, 0.9fr) 140px 68px 170px 62px 34px;
 }
 
 .reward-icon-box {

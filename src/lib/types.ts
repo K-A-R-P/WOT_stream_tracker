@@ -110,6 +110,7 @@ export interface Settings {
   autostart: boolean;
   play_event_sounds: boolean;
   play_hover_sound: boolean;
+  animations: boolean;
 }
 
 export interface MilestoneEvent {

@@ -75,12 +75,8 @@
 
   const todayKey = $derived(dayKey(now));
 
-  // Календар показує ті ж стрими, що й список: якщо минулі приховано — їх немає і в календарі.
-  const calendarStreams = $derived(
-    hidePast
-      ? streams.filter((s) => !isPast(s) && !isFullyClaimed(s))
-      : streams,
-  );
+  // Календар завжди показує всі стрими (позначки не зникають), навіть якщо минулі приховано в списку.
+  const calendarStreams = $derived(streams);
 
   const cal = $derived.by(() => {
     const year = Math.floor(monthIndex / 12);
@@ -144,11 +140,13 @@
   );
   const upcoming = $derived(
     filtered
-      .filter((s) => !isPast(s) && !(hidePast && isFullyClaimed(s)))
+      .filter((s) => !isPast(s) && !(hidePast && !selectedDate && isFullyClaimed(s)))
       .sort((a, b) => startOf(a) - startOf(b)),
   );
   const past = $derived(
-    hidePast ? [] : filtered.filter(isPast).sort((a, b) => startOf(b) - startOf(a)),
+    hidePast && !selectedDate
+      ? []
+      : filtered.filter(isPast).sort((a, b) => startOf(b) - startOf(a)),
   );
   const total = $derived(upcoming.length + past.length);
   const nextId = $derived(upcoming[0]?.id ?? null);
@@ -311,6 +309,7 @@
           <button
             class="cal-day"
             class:has={cell.streams.length > 0}
+            class:past={cell.streams.length > 0 && cell.streams.every((s) => isPast(s) || isFullyClaimed(s))}
             class:cont={cell.streams.length === 0 && cell.ongoing.length > 0}
             class:sel={cell.key === selectedDate}
             class:today={cell.key === todayKey}
@@ -389,7 +388,7 @@
     </div>
 
     {#if hidePast}
-      <div class="list-foot">Минулі стрими приховано · змінюється в налаштуваннях</div>
+      <div class="list-foot">Минулі приховано · клік по даті в календарі покаже їх · змінюється в налаштуваннях</div>
     {/if}
   </section>
 </div>

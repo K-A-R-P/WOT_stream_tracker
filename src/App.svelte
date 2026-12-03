@@ -1,8 +1,11 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
   import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { cubicOut } from 'svelte/easing';
+  import { Tween } from 'svelte/motion';
   import { fly } from 'svelte/transition';
+  import Achievement from './lib/Achievement.svelte';
   import Icon from './lib/Icon.svelte';
   import RewardsView from './lib/RewardsView.svelte';
   import ScheduleView from './lib/ScheduleView.svelte';
@@ -26,6 +29,7 @@
   } from './lib/db';
   import { formatCountdown, formatDate, formatTime, parseLocal } from './lib/format';
   import { isStreamClaimed } from './lib/claimed';
+  import { tilt } from './lib/tilt';
   import type { Snapshot, StreamInput, StreamRow } from './lib/types';
 
   type ToastKind = 'success' | 'warn' | 'error';
@@ -123,8 +127,6 @@
       ? 'стрим уже триває'
       : 'до початку стриму',
   );
-  const RING_R = 38;
-  const RING_LEN = 2 * Math.PI * RING_R;
   const liveThresholds = $derived.by(() => {
     if (!liveStream) return [] as number[];
     const set = new Set<number>();
@@ -142,6 +144,82 @@
   );
   const liveProgress = $derived(liveTarget ? Math.min(1, liveElapsedMin / liveTarget) : 0);
 
+
+  // ---------- Ефекти ----------
+  const reduceMotion =
+    typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const animOn = $derived((snapshot?.settings.animations ?? true) && !reduceMotion);
+
+  $effect(() => {
+    document.documentElement.classList.toggle('no-anim', !animOn);
+  });
+
+  // Плавний перехід між екранами (View Transitions API, кросфейд); без підтримки — миттєво
+  function go(next: View) {
+    if (next === view) return;
+    const doc = document as Document & {
+      startViewTransition?: (callback: () => void | Promise<void>) => unknown;
+    };
+    if (!animOn || !doc.startViewTransition) {
+      view = next;
+      return;
+    }
+    doc.startViewTransition(async () => {
+      view = next;
+      await tick();
+    });
+  }
+
+  // Банер «нагорода доступна» + спалах кільця
+  let achievement = $state<{ id: number; title: string; text: string; icon?: string } | null>(null);
+  let achievementSeq = 0;
+  let achievementTimer: number | undefined;
+  let burst = $state(false);
+  function showAchievement(title: string, text: string, icon?: string) {
+    achievementSeq += 1;
+    achievement = { id: achievementSeq, title, text, icon };
+    window.clearTimeout(achievementTimer);
+    achievementTimer = window.setTimeout(() => (achievement = null), 5200);
+    burst = false;
+    requestAnimationFrame(() => {
+      burst = true;
+      window.setTimeout(() => (burst = false), 1300);
+    });
+  }
+
+  // Лічильник жетонів «докручується»
+  const shownCollected = new Tween(0, { duration: 900, easing: cubicOut });
+  $effect(() => {
+    void shownCollected.set(rotatingTotal?.collected ?? 0, { duration: animOn ? 900 : 0 });
+  });
+
+  // Кільце: мітки на ободі, таймер усередині, піпси порогів
+  const RING_R = 66;
+  const TICKS = Array.from({ length: 60 }, (_, i) => {
+    const major = i % 5 === 0;
+    const angle = ((i * 6 - 90) * Math.PI) / 180;
+    const r1 = major ? 72 : 74;
+    return {
+      i,
+      major,
+      x1: 80 + Math.cos(angle) * r1,
+      y1: 80 + Math.sin(angle) * r1,
+      x2: 80 + Math.cos(angle) * 78,
+      y2: 80 + Math.sin(angle) * 78,
+    };
+  });
+  const RING_LEN = 2 * Math.PI * RING_R;
+  function clockHMS(totalSeconds: number, padHours = false): string {
+    const sec = Math.max(0, Math.ceil(totalSeconds));
+    const h = Math.floor(sec / 3600);
+    const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+    const ss = String(sec % 60).padStart(2, '0');
+    return h > 0 || padHours ? `${padHours ? String(h).padStart(2, '0') : h}:${m}:${ss}` : `${m}:${ss}`;
+  }
+  const ringDone = $derived(liveTarget > 0 && liveElapsedMin >= liveTarget);
+  const recCode = $derived(
+    liveStream ? clockHMS(Math.max(0, (now - parseLocal(liveStream.starts_at)) / 1000), true) : '',
+  );
 
   const activeRewards = $derived(
     (snapshot?.rewards ?? []).filter(
@@ -537,6 +615,7 @@
               // Системні сповіщення можуть бути вимкнені користувачем.
             }
             pushToast(`Час перегляду ${mainTarget} хв: ${label}`, 'success');
+            showAchievement('Нагорода доступна', label, tokenSrc(stream.tokens[0]?.token_type_id ?? 0));
           }
         }
 
@@ -564,6 +643,7 @@
             // Системні сповіщення можуть бути вимкнені користувачем.
           }
           pushToast(`Час перегляду ${milestone.watch_minutes} хв: ${label}`, 'success');
+          showAchievement('Нагорода доступна', label, milestone.kind === 'tokens' ? tokenSrc(stream.tokens[0]?.token_type_id ?? 0) : undefined);
         }
       }
 
@@ -627,7 +707,7 @@
     }, 6000);
 
     void listen<string>('navigate', (event) => {
-      if (event.payload === 'settings') view = 'settings';
+      if (event.payload === 'settings') go('settings');
     })
       .then((fn) => {
         unlisten = fn;
@@ -641,6 +721,18 @@
     };
     document.addEventListener('visibilitychange', wakeHandler);
     window.addEventListener('focus', wakeHandler);
+
+    let parallaxRaf = 0;
+    const parallaxHandler = (event: PointerEvent) => {
+      if (!animOn) return;
+      cancelAnimationFrame(parallaxRaf);
+      parallaxRaf = requestAnimationFrame(() => {
+        const root = document.documentElement;
+        root.style.setProperty('--px', String((event.clientX / window.innerWidth - 0.5) * 2));
+        root.style.setProperty('--py', String((event.clientY / window.innerHeight - 0.5) * 2));
+      });
+    };
+    window.addEventListener('pointermove', parallaxHandler);
 
     let lastHoverAt = 0;
     const hoverSelector = 'button, a, [role="button"]';
@@ -714,6 +806,8 @@
       window.removeEventListener('focus', wakeHandler);
       window.removeEventListener('beforeunload', beforeUnloadHandler);
       document.removeEventListener('pointerover', hoverHandler);
+      window.removeEventListener('pointermove', parallaxHandler);
+      cancelAnimationFrame(parallaxRaf);
       window.clearInterval(clockTimer);
       window.clearInterval(scheduleTimer);
       window.clearInterval(tokenTimer);
@@ -724,6 +818,9 @@
     };
   });
 </script>
+
+<div class="bg-layer" aria-hidden="true"><div class="bg-img"></div></div>
+<div class="grain" aria-hidden="true"></div>
 
 <div class="bars top titlebar" data-tauri-drag-region>
   <span class="tb-title" data-tauri-drag-region>WOT STREAM TRACKER</span>
@@ -762,7 +859,7 @@
 
   <div class="shell" class:fixed={view !== 'home'}>
     <header>
-      <button class="brand brand-btn" type="button" title="На головну" onclick={() => (view = 'home')}>
+      <button class="brand brand-btn" type="button" title="На головну" onclick={() => go('home')}>
         <div class="mark"><img class="brand-tank" src="/tank.svg" alt="" /></div>
         <div>
           <b>WOT Stream Tracker</b>
@@ -776,7 +873,8 @@
             <span>{rotatingToken.name}</span>
           </div>
           <div class="num">
-            {rotatingTotal?.collected ?? 0} / {rotatingTotal?.planned ?? 0}
+            {#key rotatingTotal?.collected ?? 0}<span class="num-v">{Math.round(shownCollected.current)}</span>{/key}
+            / {rotatingTotal?.planned ?? 0}
           </div>
         {/if}
       </div>
@@ -784,13 +882,16 @@
 
     {#if view === 'home'}
     <section class="stage">
+      {#if liveStream && liveStream.id === heroStream?.id}
+        <div class="rec"><i></i>REC <span>{recCode}</span></div>
+      {/if}
       <div>
         <div class="kicker">
           {heroLabel}
           {#if heroStream && isFullyClaimed(heroStream)}
             <span class="live">Переглянуто</span>
           {:else if liveStream && heroStream?.id === liveStream.id}
-            <span class="live">В ефірі</span>
+            <span class="live on-air">В ефірі</span>
           {:else if heroStream}
             <span class="live">Очікування</span>
           {/if}
@@ -842,22 +943,55 @@
         <div class="line"></div>
       {#if liveStream && liveStream.id === heroStream?.id && liveTarget}
         <div class="ring" title={`До нагороди: ${formatCountdown(Math.max(0, (liveTarget - liveElapsedMin) * 60_000))}`}>
-          <div class="ring-box">
-            <svg viewBox="0 0 90 90" aria-hidden="true">
-              <circle class="ring-track" cx="45" cy="45" r={RING_R} />
-              <circle
-                class="ring-bar"
-                cx="45"
-                cy="45"
-                r={RING_R}
-                stroke-dasharray={RING_LEN}
-                stroke-dashoffset={RING_LEN * (1 - liveProgress)}
-              />
+          <div class="ring-box" class:burst>
+            <svg viewBox="0 0 160 160" aria-hidden="true">
+              <defs>
+                <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#ffd76a" />
+                  <stop offset="1" stop-color="#ff8a3d" />
+                </linearGradient>
+              </defs>
+              {#each TICKS as tick (tick.i)}
+                <line
+                  class="ring-tick"
+                  class:major={tick.major}
+                  class:lit={tick.i / 60 < liveProgress}
+                  x1={tick.x1}
+                  y1={tick.y1}
+                  x2={tick.x2}
+                  y2={tick.y2}
+                />
+              {/each}
+              <circle class="ring-track" cx="80" cy="80" r={RING_R} />
+              <g transform="rotate(-90 80 80)">
+                <circle
+                  class="ring-bar"
+                  cx="80"
+                  cy="80"
+                  r={RING_R}
+                  stroke="url(#ringGrad)"
+                  stroke-dasharray={RING_LEN}
+                  stroke-dashoffset={RING_LEN * (1 - liveProgress)}
+                />
+              </g>
+              <g class="ring-head" style={`transform: rotate(${liveProgress * 360}deg)`}>
+                <circle cx="80" cy="14" r="5" />
+              </g>
             </svg>
             <div class="ring-text">
-              <span class="ring-num">{liveTarget}</span>
-              <span class="ring-unit">ХВ</span>
+              {#if ringDone}
+                <span class="ring-num">✓</span>
+                <span class="ring-unit">{liveTarget} хв · готово</span>
+              {:else}
+                <span class="ring-num">{clockHMS((liveTarget - liveElapsedMin) * 60)}</span>
+                <span class="ring-unit">до {liveTarget} хв</span>
+              {/if}
             </div>
+          </div>
+          <div class="pips">
+            {#each liveThresholds as threshold (threshold)}
+              <span class="pip" class:done={liveElapsedMin >= threshold} class:cur={threshold === liveTarget && liveElapsedMin < threshold}>{threshold}</span>
+            {/each}
           </div>
         </div>
       {/if}
@@ -868,7 +1002,6 @@
       <div>
         <div class="title">
           <span class="name">Далі в черзі</span>
-          <span class="count">{Math.min(2, upcomingCount)} з {upcomingCount}</span>
         </div>
         <div class="upcoming" bind:clientWidth={upcomingWidth} style={`--view-w:${upcomingWidth}px`}>
           {#if upcomingCount}
@@ -878,7 +1011,7 @@
               style={`transform: translateX(-${upcomingStep * upcomingStepPx}px)`}
             >
               {#each upcomingTrack as stream, index (index)}
-                <div class="up">
+                <div class="up" style={`--i:${index % 6}`}>
                   <div class="up-top">
                     <span class="up-date">
                       {formatDate(stream.starts_at)}
@@ -949,7 +1082,7 @@
               style={`transform: translateX(-${rewardStep * rewardStepPx}px)`}
             >
               {#each rewardTrack as reward, index (index)}
-                <div class="shot" class:unlocked={reward.unlocked}>
+                <div class="shot" class:unlocked={reward.unlocked} style={`--i:${index % 6}`} use:tilt>
                   <div class="sh-head">
                     <img src={reward.token_icon} alt="" />
                     <span>{reward.name}</span>
@@ -1016,7 +1149,7 @@
 
     <nav class="dock">
       {#each NAV as item (item.id)}
-        <button class:on={view === item.id} type="button" onclick={() => (view = item.id)}>{item.label}</button>
+        <button class:on={view === item.id} type="button" onclick={() => go(item.id)}>{item.label}</button>
       {/each}
       <span class="sep"></span>
       <button type="button" onclick={() => void openLink(settings.drops_url)}>Забрати Drops</button>
@@ -1032,6 +1165,8 @@
       oncancel={() => (showStreamForm = false)}
     />
   {/if}
+
+  <Achievement item={achievement} animate={animOn} />
 
   <div class="toast-stack">
     {#each toasts as toast (toast.id)}

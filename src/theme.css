@@ -6,7 +6,7 @@ body {
   margin: 0;
   font-family: "Segoe UI", Inter, system-ui, sans-serif;
   color: #f3f5f8;
-  background: #05070a url('/background.jpg') center / cover fixed;
+  background: #05070a;
   overflow-x: hidden;
 }
 body::before {

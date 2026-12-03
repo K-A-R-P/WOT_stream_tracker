@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autostart: false,
   play_event_sounds: true,
   play_hover_sound: false,
+  animations: true,
 };
 
 let connection: Promise<Database> | null = null;

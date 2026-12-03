@@ -122,7 +122,6 @@
       <div class="editor-item token-editor">
         <div class="token-editor-main">
           <input class="input" bind:value={item.name} aria-label="Назва типу жетона" />
-          <input class="input color" type="color" bind:value={item.color} aria-label="Колір" />
           <label class="btn ghost upload-btn" title="Завантажити власний PNG">
             <Icon name="plus" size={13} />
             PNG
