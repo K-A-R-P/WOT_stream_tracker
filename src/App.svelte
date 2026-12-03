@@ -2,8 +2,6 @@
   import { onMount, tick } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import { cubicOut } from 'svelte/easing';
-  import { Tween } from 'svelte/motion';
   import { fly } from 'svelte/transition';
   import Achievement from './lib/Achievement.svelte';
   import Icon from './lib/Icon.svelte';
@@ -63,6 +61,11 @@
   let upcomingNoTransition = $state(false);
   let upcomingWidth = $state(800);
   let tokenIndex = $state(0);
+  let tokenPulses = $state<{ id: number; delta: number }[]>([]);
+  let tokenBump = $state(0);
+  let pulseSeq = 0;
+  let pulseTimers: number[] = [];
+  const knownTotals = new Map<number, number>();
   let processing = false;
   let viewingStreamId = $state<number | null>(null);
   let toastSeq = 0;
@@ -185,12 +188,6 @@
     });
   }
 
-  // Лічильник жетонів «докручується»
-  const shownCollected = new Tween(0, { duration: 900, easing: cubicOut });
-  $effect(() => {
-    void shownCollected.set(rotatingTotal?.collected ?? 0, { duration: animOn ? 900 : 0 });
-  });
-
   // Кільце: мітки на ободі, таймер усередині, піпси порогів
   const RING_R = 66;
   const TICKS = Array.from({ length: 60 }, (_, i) => {
@@ -268,6 +265,27 @@
     return totals;
   });
   const rotatingTotal = $derived(rotatingToken ? tokenTotals.get(rotatingToken.id) : null);
+
+  // Коли жетонів стає більше — показуємо стрибок числа та летючий +N.
+  $effect(() => {
+    const totals = tokenTotals;
+    const activeId = rotatingToken?.id ?? null;
+    for (const [typeId, total] of totals) {
+      const prev = knownTotals.get(typeId);
+      knownTotals.set(typeId, total.collected);
+      if (prev === undefined || total.collected <= prev) continue;
+      if (!animOn || activeId !== typeId) continue;
+      const delta = total.collected - prev;
+      const id = ++pulseSeq;
+      tokenPulses = [...tokenPulses, { id, delta }];
+      tokenBump = id;
+      const timer = window.setTimeout(() => {
+        tokenPulses = tokenPulses.filter((pulse) => pulse.id !== id);
+        pulseTimers = pulseTimers.filter((pending) => pending !== timer);
+      }, 1000);
+      pulseTimers.push(timer);
+    }
+  });
 
   $effect(() => {
     if (rewardCount) rewardStep = rewardCount;
@@ -781,6 +799,8 @@
       window.clearInterval(streamTimer);
       window.clearInterval(rewardTimer);
       window.clearInterval(viewingTimer);
+      pulseTimers.forEach((timer) => window.clearTimeout(timer));
+      pulseTimers = [];
       unlisten?.();
     };
   });
@@ -840,8 +860,13 @@
             <span>{rotatingToken.name}</span>
           </div>
           <div class="num">
-            {#key rotatingTotal?.collected ?? 0}<span class="num-v">{Math.round(shownCollected.current)}</span>{/key}
-            / {rotatingTotal?.planned ?? 0}
+            {#each tokenPulses as pulse (pulse.id)}
+              <span class="fly" class:neg={pulse.delta < 0}>{pulse.delta > 0 ? `+${pulse.delta}` : pulse.delta}</span>
+            {/each}
+            {#key tokenBump}
+              <span class="glow-num" class:bump={tokenBump > 0}>{rotatingTotal?.collected ?? 0}</span>
+            {/key}
+            <span class="den">/ {rotatingTotal?.planned ?? 0}</span>
           </div>
         {/if}
       </div>
