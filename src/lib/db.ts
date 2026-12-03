@@ -9,7 +9,6 @@ import type {
   StreamInput,
   StreamReward,
   StreamRow,
-  StreamToken,
   TokenType,
   TokenTypeInput,
 } from './types';
@@ -61,39 +60,29 @@ export async function loadSnapshot(): Promise<Snapshot> {
     tokenRows,
     rewardRows,
     streamRows,
-    tokenRowsForStreams,
     streamRewardRows,
     settingRows,
     eventRows,
     milestoneEventRows,
     dailyOpenEventRows,
-    mainEventRows,
   ] = await Promise.all([
     db.select<TokenTypeRow[]>('SELECT * FROM token_types ORDER BY sort_order, id'),
     db.select<RewardDbRow[]>(
       `SELECT r.id, r.token_type_id, r.name, r.cost, r.icon, r.expires_at, r.sort_order,
               tt.name AS token_name, tt.color AS token_color, tt.icon AS token_icon,
               COALESCE((
-                SELECT SUM(st.amount)
-                FROM stream_tokens st
-                JOIN watched_streams w ON w.stream_id = st.stream_id
-                JOIN streams s ON s.id = st.stream_id
-                WHERE st.token_type_id = r.token_type_id AND w.watched_minutes >= s.watch_minutes
-              ), 0) + COALESCE((
                 SELECT SUM(sr.amount)
                 FROM stream_rewards sr
                 JOIN watched_streams w ON w.stream_id = sr.stream_id
-                JOIN stream_tokens st ON st.stream_id = sr.stream_id
-                JOIN streams s ON s.id = sr.stream_id
                 WHERE sr.kind = 'tokens'
-                  AND st.token_type_id = r.token_type_id
+                  AND sr.token_type_id = r.token_type_id
                   AND w.watched_minutes >= sr.watch_minutes
               ), 0) AS collected
        FROM rewards r
        JOIN token_types tt ON tt.id = r.token_type_id
        ORDER BY tt.sort_order, r.cost DESC, r.id`,
     ),
-    db.select<Omit<StreamRow, 'tokens' | 'rewards'>[]>(
+    db.select<Omit<StreamRow, 'rewards'>[]>(
       `SELECT s.id, s.starts_at, s.ends_at, s.watch_minutes, s.custom_url, s.note,
               CASE
                 WHEN w.stream_id IS NULL THEN 0
@@ -109,13 +98,6 @@ export async function loadSnapshot(): Promise<Snapshot> {
        LEFT JOIN watched_streams w ON w.stream_id = s.id
        ORDER BY s.starts_at`,
     ),
-    db.select<StreamToken[]>(
-      `SELECT st.stream_id, st.token_type_id, st.amount,
-              tt.name, tt.color, tt.icon
-       FROM stream_tokens st
-       JOIN token_types tt ON tt.id = st.token_type_id
-       WHERE st.amount > 0`,
-    ),
     db.select<StreamRewardRow[]>(
       'SELECT * FROM stream_rewards ORDER BY stream_id, watch_minutes, sort_order, id',
     ),
@@ -127,16 +109,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
     db.select<{ stream_id: number; day: string }[]>(
       'SELECT stream_id, day FROM stream_daily_open_events',
     ),
-    db.select<{ stream_id: number }[]>('SELECT stream_id FROM stream_main_events'),
   ]);
-
-  const tokensByStream = new Map<number, StreamToken[]>();
-  for (const token of tokenRowsForStreams) {
-    const key = (token as StreamToken & { stream_id: number }).stream_id;
-    const list = tokensByStream.get(key) ?? [];
-    list.push(token);
-    tokensByStream.set(key, list);
-  }
 
   const rewardsByStream = new Map<number, StreamReward[]>();
   for (const reward of streamRewardRows) {
@@ -154,66 +127,85 @@ export async function loadSnapshot(): Promise<Snapshot> {
     streams: streamRows.map((row) => ({
       ...row,
       watched: Boolean(row.watched),
-      tokens: tokensByStream.get(row.id) ?? [],
       rewards: rewardsByStream.get(row.id) ?? [],
     })),
     settings: settingsFromRows(settingRows),
     events: eventRows,
     milestoneEvents: milestoneEventRows,
     dailyOpenEvents: dailyOpenEventRows,
-    mainEvents: mainEventRows.map((row) => row.stream_id),
   };
 }
 
 export async function saveStream(input: StreamInput): Promise<number> {
   const db = await getDb();
+
+  // Усі жетони й нагороди — однакові віхи (stream_rewards) з власним часом перегляду.
+  const milestones = input.rewards.flatMap((reward, index) => {
+    const kind = reward.kind === 'tokens' ? 'tokens' : 'reward';
+    const name = kind === 'tokens' ? 'Жетони' : reward.name.trim();
+    if (!name) return [];
+    return [
+      {
+        id: reward.id,
+        kind,
+        name,
+        amount: kind === 'tokens' ? Math.max(1, Number(reward.amount) || 1) : 0,
+        watch_minutes: Math.max(1, Number(reward.watch_minutes) || 1),
+        icon: reward.icon || (kind === 'tokens' ? DEFAULT_TOKEN_ICON : DEFAULT_REWARD_ICON),
+        token_type_id: kind === 'tokens' ? (reward.token_type_id ?? null) : null,
+        sort_order: reward.sort_order ?? index * 10 + 10,
+      },
+    ];
+  });
+  // streams.watch_minutes — лише повна тривалість (найпізніша віха); для стриму без віх — запасне значення.
+  const duration = milestones.length ? Math.max(...milestones.map((m) => m.watch_minutes)) : 180;
+
   let id = input.id;
   if (id) {
     await db.execute(
       `UPDATE streams
        SET starts_at = $1, ends_at = $2, watch_minutes = $3, custom_url = $4, note = $5
        WHERE id = $6`,
-      [input.starts_at, input.ends_at ?? null, input.watch_minutes, input.custom_url, input.note, id],
+      [input.starts_at, input.ends_at ?? null, duration, input.custom_url, input.note, id],
     );
   } else {
     const result = await db.execute(
       `INSERT INTO streams (starts_at, ends_at, watch_minutes, custom_url, note)
        VALUES ($1, $2, $3, $4, $5)`,
-      [input.starts_at, input.ends_at ?? null, input.watch_minutes, input.custom_url, input.note],
+      [input.starts_at, input.ends_at ?? null, duration, input.custom_url, input.note],
     );
     id = result.lastInsertId ?? 0;
   }
   if (!id) throw new Error('не вдалося отримати id стриму');
 
-  // У стриму рівно один тип жетонів.
-  await db.execute('DELETE FROM stream_tokens WHERE stream_id = $1', [id]);
-  if (input.token_amount > 0 && input.token_type_id) {
-    await db.execute(
-      `INSERT INTO stream_tokens (stream_id, token_type_id, amount)
-       VALUES ($1, $2, $3)`,
-      [id, input.token_type_id, input.token_amount],
-    );
+  // Віхи оновлюємо «на місці» (а не видаляємо всі), щоб не губити події сповіщень (ON DELETE CASCADE).
+  const existing = await db.select<{ id: number }[]>(
+    'SELECT id FROM stream_rewards WHERE stream_id = $1',
+    [id],
+  );
+  const existingIds = new Set(existing.map((row) => row.id));
+  const kept = new Set<number>();
+  for (const m of milestones) {
+    if (m.id && existingIds.has(m.id)) {
+      kept.add(m.id);
+      await db.execute(
+        `UPDATE stream_rewards
+         SET kind = $1, name = $2, watch_minutes = $3, amount = $4, icon = $5,
+             token_type_id = $6, sort_order = $7
+         WHERE id = $8`,
+        [m.kind, m.name, m.watch_minutes, m.amount, m.icon, m.token_type_id, m.sort_order, m.id],
+      );
+    } else {
+      await db.execute(
+        `INSERT INTO stream_rewards
+           (stream_id, kind, name, watch_minutes, amount, icon, token_type_id, sort_order)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [id, m.kind, m.name, m.watch_minutes, m.amount, m.icon, m.token_type_id, m.sort_order],
+      );
+    }
   }
-
-  await db.execute('DELETE FROM stream_rewards WHERE stream_id = $1', [id]);
-  for (const [index, reward] of input.rewards.entries()) {
-    const kind = reward.kind === 'tokens' ? 'tokens' : 'reward';
-    const amount = kind === 'tokens' ? Math.max(1, Number(reward.amount) || 1) : 0;
-    const name = kind === 'tokens' ? 'Жетони' : reward.name.trim();
-    if (!name) continue;
-    await db.execute(
-      `INSERT INTO stream_rewards (stream_id, kind, name, watch_minutes, amount, icon, sort_order)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [
-        id,
-        kind,
-        name,
-        Math.max(1, Number(reward.watch_minutes) || 1),
-        amount,
-        reward.icon || DEFAULT_REWARD_ICON,
-        reward.sort_order ?? index * 10 + 10,
-      ],
-    );
+  for (const oldId of existingIds) {
+    if (!kept.has(oldId)) await db.execute('DELETE FROM stream_rewards WHERE id = $1', [oldId]);
   }
 
   return id;
@@ -246,7 +238,6 @@ export async function setWatched(
     await db.execute('DELETE FROM watched_streams WHERE stream_id = $1', [id]);
     // Скидаємо події нагород, щоб після нового перегляду сповіщення спрацювали знову.
     await db.execute('DELETE FROM stream_milestone_events WHERE stream_id = $1', [id]);
-    await db.execute('DELETE FROM stream_main_events WHERE stream_id = $1', [id]);
   }
 }
 
@@ -264,11 +255,6 @@ export async function recordMilestoneEvent(streamId: number, milestoneId: number
     `INSERT OR IGNORE INTO stream_milestone_events (stream_id, milestone_id) VALUES ($1, $2)`,
     [streamId, milestoneId],
   );
-}
-
-export async function recordMainEvent(streamId: number): Promise<void> {
-  const db = await getDb();
-  await db.execute(`INSERT OR IGNORE INTO stream_main_events (stream_id) VALUES ($1)`, [streamId]);
 }
 
 export async function recordDailyOpen(streamId: number, day: string): Promise<void> {

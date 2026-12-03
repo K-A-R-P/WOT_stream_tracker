@@ -18,7 +18,6 @@
     loadSnapshot,
     recordDailyOpen,
     recordEvent,
-    recordMainEvent,
     recordMilestoneEvent,
     recoverViewingSessions,
     saveStream,
@@ -130,7 +129,6 @@
   const liveThresholds = $derived.by(() => {
     if (!liveStream) return [] as number[];
     const set = new Set<number>();
-    if ((liveStream.watch_minutes || 0) > 0) set.add(liveStream.watch_minutes);
     for (const reward of liveStream.rewards) {
       if ((reward.watch_minutes || 0) > 0) set.add(reward.watch_minutes);
     }
@@ -239,7 +237,13 @@
 
   // У шапці показуємо лише ті жетони, для яких є стрими.
   const visibleTokenTypes = $derived.by(() => {
-    const used = new Set(streams.flatMap((stream) => stream.tokens.map((t) => t.token_type_id)));
+    const used = new Set(
+      streams.flatMap((stream) =>
+        stream.rewards
+          .filter((reward) => reward.kind === 'tokens' && reward.token_type_id)
+          .map((reward) => reward.token_type_id as number),
+      ),
+    );
     return tokenTypes.filter((type) => used.has(type.id));
   });
   const rotatingToken = $derived(
@@ -251,16 +255,8 @@
       let collected = 0;
       let planned = 0;
       for (const stream of streams) {
-        for (const token of stream.tokens) {
-          if (token.token_type_id !== type.id) continue;
-          planned += token.amount;
-          if (stream.watched && (stream.watched_minutes ?? 0) >= stream.watch_minutes) {
-            collected += token.amount;
-          }
-        }
-        if (stream.tokens[0]?.token_type_id !== type.id) continue;
         for (const reward of stream.rewards) {
-          if (reward.kind !== 'tokens') continue;
+          if (reward.kind !== 'tokens' || reward.token_type_id !== type.id) continue;
           planned += reward.amount;
           if (stream.watched && (stream.watched_minutes ?? 0) >= reward.watch_minutes) {
             collected += reward.amount;
@@ -368,21 +364,11 @@
     const unclaimed = unclaimedRewards(stream, current).sort(
       (a, b) => a.watch_minutes - b.watch_minutes,
     );
-    if (!stream.watched) {
-      const candidates = [stream.watch_minutes, unclaimed[0]?.watch_minutes ?? Infinity].filter(
-        (value) => Number.isFinite(value) && value > 0,
-      );
-      return candidates.length ? Math.min(...candidates) : null;
-    }
     return unclaimed.length ? unclaimed[0].watch_minutes : null;
   }
 
   function isFullyClaimed(stream: StreamRow): boolean {
-    return isStreamClaimed(stream, snapshot?.milestoneEvents ?? [], snapshot?.mainEvents ?? []);
-  }
-
-  function streamTokenSrc(stream: StreamRow): string {
-    return tokenSrc(stream.tokens[0]?.token_type_id ?? 0);
+    return isStreamClaimed(stream, snapshot?.milestoneEvents ?? []);
   }
 
   function extraRewardsMinutes(stream: StreamRow): number {
@@ -600,25 +586,6 @@
         // Ручна позначка або давно завершений стрим: події фіксуємо тихо, без звуку й сповіщень.
         const quiet = stream.watched_source === 'manual' || stamp > finish + 600_000;
 
-        const mainTarget = stream.watch_minutes || 0;
-        if (mainTarget > 0 && minutesNow >= mainTarget && !current.mainEvents.includes(stream.id)) {
-          await recordMainEvent(stream.id);
-          current.mainEvents.push(stream.id);
-          changed = true;
-          if (!quiet) {
-            const sum = stream.tokens.reduce((total, token) => total + token.amount, 0);
-            const label = sum > 0 ? `+${sum} жетонів` : 'Основна нагорода';
-            await play('milestone', current.settings.play_event_sounds);
-            try {
-              await api.notify('Нагорода за перегляд', label);
-            } catch {
-              // Системні сповіщення можуть бути вимкнені користувачем.
-            }
-            pushToast(`Час перегляду ${mainTarget} хв: ${label}`, 'success');
-            showAchievement('Нагорода доступна', label, tokenSrc(stream.tokens[0]?.token_type_id ?? 0));
-          }
-        }
-
         for (const milestone of stream.rewards) {
           if (milestone.watch_minutes <= 0) continue;
           if (minutesNow < milestone.watch_minutes) continue;
@@ -643,7 +610,7 @@
             // Системні сповіщення можуть бути вимкнені користувачем.
           }
           pushToast(`Час перегляду ${milestone.watch_minutes} хв: ${label}`, 'success');
-          showAchievement('Нагорода доступна', label, milestone.kind === 'tokens' ? tokenSrc(stream.tokens[0]?.token_type_id ?? 0) : undefined);
+          showAchievement('Нагорода доступна', label, milestone.kind === 'tokens' ? tokenSrc(milestone.token_type_id ?? 0) : undefined);
         }
       }
 
@@ -905,24 +872,17 @@
         {#if heroStream}
           <div class="start-time">{formatTime(heroStream.starts_at)}</div>
           <div class="badges">
-            <span class="badge badge-time">{heroStream.watch_minutes} ХВ</span>
-            {#each heroStream.tokens as token (token.token_type_id)}
+            {#each tokenMilestones(heroStream) as milestone, i (milestone.id)}
+              <span class={`badge ${i === 0 ? 'badge-time' : 'badge-mile-time'}`}>{milestone.watch_minutes} ХВ</span>
               <span class="badge badge-token">
-                <img src={tokenSrc(token.token_type_id)} alt="" />
-                {token.amount}
-              </span>
-            {/each}
-            {#each tokenMilestones(heroStream) as milestone (milestone.id)}
-              <span class="badge badge-mile-time">{milestone.watch_minutes} ХВ</span>
-              <span class="badge badge-token">
-                <img src={streamTokenSrc(heroStream)} alt="" />
+                <img src={tokenSrc(milestone.token_type_id ?? 0)} alt="" />
                 {milestone.amount}
               </span>
             {/each}
           </div>
           {#if rewardMilestones(heroStream).length}
             <div class="meta" style="margin-top: 11px">
-              {rewardMilestones(heroStream).length} ДОД. НАГОРОДА
+              НАГОРОДИ: {rewardMilestones(heroStream).length}
             </div>
           {/if}
           {#if liveStream && liveStream.id === heroStream?.id}
@@ -1019,26 +979,19 @@
                     </span>
                     <span class="up-start">{formatTime(stream.starts_at)}</span>
                   </div>
-                  <div class="badges">
-                    <div class="badge-group">
-                      <span class="badge badge-time">{stream.watch_minutes} ХВ</span>
-                      {#each stream.tokens as token (token.token_type_id)}
-                        <span class="badge badge-token">
-                          <img src={tokenSrc(token.token_type_id)} alt="" />
-                          {token.amount}
-                        </span>
+                  {#if tokenMilestones(stream).length}
+                    <div class="badges">
+                      {#each tokenMilestones(stream) as milestone, i (milestone.id)}
+                        <div class="badge-group">
+                          <span class={`badge ${i === 0 ? 'badge-time' : 'badge-mile-time'}`}>{milestone.watch_minutes} ХВ</span>
+                          <span class="badge badge-token">
+                            <img src={tokenSrc(milestone.token_type_id ?? 0)} alt="" />
+                            {milestone.amount}
+                          </span>
+                        </div>
                       {/each}
                     </div>
-                    {#each tokenMilestones(stream) as milestone (milestone.id)}
-                      <div class="badge-group">
-                        <span class="badge badge-mile-time">{milestone.watch_minutes} ХВ</span>
-                        <span class="badge badge-token">
-                          <img src={streamTokenSrc(stream)} alt="" />
-                          {milestone.amount}
-                        </span>
-                      </div>
-                    {/each}
-                  </div>
+                  {/if}
                   {#if rewardMilestones(stream).length}
                     <div class="up-extra">
                       <span class="badge badge-extra">{extraRewardsMinutes(stream)} ХВ</span>
@@ -1128,7 +1081,6 @@
               tokenTypes={snapshot.tokenTypes}
               hidePast={settings.hide_past_streams}
               milestoneEvents={snapshot.milestoneEvents}
-              mainEvents={snapshot.mainEvents}
               {now}
               onedit={editStream}
               onadd={openNewStream}

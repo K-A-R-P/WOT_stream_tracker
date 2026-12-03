@@ -46,5 +46,11 @@ pub fn all() -> Vec<Migration> {
             sql: include_str!("../migrations/007_main_events.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 8,
+            description: "unify main tokens and rewards into stream_rewards milestones",
+            sql: include_str!("../migrations/008_unified_milestones.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }

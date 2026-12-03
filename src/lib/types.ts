@@ -58,6 +58,8 @@ export interface StreamReward {
   name: string;
   watch_minutes: number;
   amount: number;
+  /** Для kind='tokens' — який тип жетонів видається. */
+  token_type_id: number | null;
   icon: string;
   sort_order: number;
 }
@@ -74,7 +76,6 @@ export interface StreamRow {
   watched_source?: string | null;
   viewing_started_ms: number | null;
   last_tick_ms: number | null;
-  tokens: StreamToken[];
   rewards: StreamReward[];
 }
 
@@ -131,7 +132,6 @@ export interface Snapshot {
   events: StreamEvent[];
   milestoneEvents: MilestoneEvent[];
   dailyOpenEvents: DailyOpenEvent[];
-  mainEvents: number[];
 }
 
 export interface StreamRewardInput {
@@ -140,6 +140,7 @@ export interface StreamRewardInput {
   name: string;
   watch_minutes: number;
   amount?: number;
+  token_type_id?: number | null;
   icon?: string;
   sort_order?: number;
 }
@@ -148,11 +149,9 @@ export interface StreamInput {
   id?: number;
   starts_at: string;
   ends_at?: string | null;
-  watch_minutes: number;
   custom_url: string | null;
   note: string | null;
-  token_type_id: number;
-  token_amount: number;
+  /** Усі жетони та нагороди — однакові віхи з власним часом перегляду. */
   rewards: StreamRewardInput[];
 }
 

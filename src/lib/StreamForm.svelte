@@ -14,38 +14,54 @@
 
   let { stream, tokenTypes, onsave, oncancel }: Props = $props();
 
-  type RewardDraft = StreamRewardInput & { key: number; kind: 'reward' | 'tokens'; amount: number };
+  type RewardDraft = StreamRewardInput & {
+    key: number;
+    kind: 'reward' | 'tokens';
+    amount: number;
+    token_type_id: number;
+  };
+
+  const firstTokenTypeId = () => Number(tokenTypes[0]?.id ?? 0);
 
   // svelte-ignore state_referenced_locally
   let startsAt = $state(stream?.starts_at ?? localInputNow());
   // svelte-ignore state_referenced_locally
   let endsAt = $state(stream?.ends_at ?? '');
   // svelte-ignore state_referenced_locally
-  let watchMinutes = $state(stream?.watch_minutes ?? 180);
-  // svelte-ignore state_referenced_locally
   let customUrl = $state(stream?.custom_url ?? '');
-  // svelte-ignore state_referenced_locally
-  let tokenTypeId = $state(Number(stream?.tokens[0]?.token_type_id ?? tokenTypes[0]?.id ?? 0));
-  // svelte-ignore state_referenced_locally
-  let tokenAmount = $state(stream?.tokens[0]?.amount ?? 0);
+  // Усі жетони й нагороди — однакові віхи. Новий стрим стартує з однією жетонною віхою (її можна видалити).
   // svelte-ignore state_referenced_locally
   let rewards = $state<RewardDraft[]>(
-    (stream?.rewards ?? []).map((reward) => ({
-      key: reward.id,
-      id: reward.id,
-      kind: reward.kind ?? 'reward',
-      name: reward.name,
-      watch_minutes: reward.watch_minutes,
-      amount: reward.amount ?? 0,
-      icon: reward.icon,
-      sort_order: reward.sort_order,
-    })),
+    stream
+      ? stream.rewards.map((reward) => ({
+          key: reward.id,
+          id: reward.id,
+          kind: reward.kind ?? 'reward',
+          name: reward.name,
+          watch_minutes: reward.watch_minutes,
+          amount: reward.amount ?? 0,
+          token_type_id: Number(reward.token_type_id ?? firstTokenTypeId()),
+          icon: reward.icon,
+          sort_order: reward.sort_order,
+        }))
+      : [
+          {
+            key: 1,
+            kind: 'tokens',
+            name: 'Жетони',
+            amount: 5,
+            watch_minutes: 180,
+            token_type_id: firstTokenTypeId(),
+            icon: DEFAULT_TOKEN_ICON,
+          },
+        ],
   );
   let nextKey = $state(10_000);
   let error = $state('');
   let saving = $state(false);
 
-  const selectedToken = $derived(tokenTypes.find((type) => type.id === tokenTypeId));
+  const tokenIcon = (typeId: number) =>
+    tokenTypes.find((type) => type.id === typeId)?.icon || DEFAULT_TOKEN_ICON;
 
   async function pasteUrl() {
     try {
@@ -56,13 +72,19 @@
     }
   }
 
+  function suggestMinutes(): number {
+    const last = rewards.reduce((max, reward) => Math.max(max, Number(reward.watch_minutes) || 0), 0);
+    return last > 0 ? last + 60 : 180;
+  }
+
   function addReward() {
     rewards.push({
       key: nextKey++,
       kind: 'reward',
       name: '',
       amount: 0,
-      watch_minutes: Math.min(30, Number(watchMinutes) || 180),
+      watch_minutes: suggestMinutes(),
+      token_type_id: firstTokenTypeId(),
       icon: DEFAULT_REWARD_ICON,
     });
   }
@@ -72,8 +94,9 @@
       key: nextKey++,
       kind: 'tokens',
       name: 'Жетони',
-      amount: 10,
-      watch_minutes: Math.min(360, Math.max(30, Number(watchMinutes) || 180)),
+      amount: 5,
+      watch_minutes: suggestMinutes(),
+      token_type_id: firstTokenTypeId(),
       icon: DEFAULT_TOKEN_ICON,
     });
   }
@@ -87,12 +110,15 @@
       error = 'Вкажіть дату і час стриму.';
       return;
     }
-    if (!tokenTypeId) {
-      error = 'Спочатку додайте тип жетона у налаштуваннях.';
-      return;
-    }
     if (customUrl.trim() && !isHttpUrl(customUrl)) {
       error = 'Посилання має починатися з http:// або https://.';
+      return;
+    }
+    const valid = rewards.filter((reward) =>
+      reward.kind === 'tokens' ? Number(reward.amount) > 0 : Boolean(reward.name.trim()),
+    );
+    if (valid.some((reward) => reward.kind === 'tokens' && !reward.token_type_id)) {
+      error = 'Спочатку додайте тип жетона у налаштуваннях.';
       return;
     }
     error = '';
@@ -102,25 +128,24 @@
         id: stream?.id,
         starts_at: startsAt,
         ends_at: endsAt.trim() || null,
-        watch_minutes: Number(watchMinutes) || 180,
         custom_url: customUrl.trim() || null,
         note: stream?.note ?? null,
-        token_type_id: Number(tokenTypeId),
-        token_amount: Math.max(0, Number(tokenAmount) || 0),
-        rewards: rewards
-          .filter((reward) =>
-            reward.kind === 'tokens'
-              ? Number(reward.amount) > 0
-              : Boolean(reward.name.trim()),
+        rewards: valid
+          .map((reward, index) => ({ reward, index }))
+          .sort(
+            (a, b) =>
+              (Number(a.reward.watch_minutes) || 0) - (Number(b.reward.watch_minutes) || 0) ||
+              a.index - b.index,
           )
-          .map((reward, index) => ({
+          .map(({ reward }, order) => ({
             id: reward.id,
             kind: reward.kind,
             name: reward.kind === 'tokens' ? 'Жетони' : reward.name.trim(),
             amount: reward.kind === 'tokens' ? Number(reward.amount) || 0 : 0,
             watch_minutes: Math.max(1, Number(reward.watch_minutes) || 1),
+            token_type_id: reward.kind === 'tokens' ? Number(reward.token_type_id) || null : null,
             icon: reward.icon || (reward.kind === 'tokens' ? DEFAULT_TOKEN_ICON : DEFAULT_REWARD_ICON),
-            sort_order: index * 10 + 10,
+            sort_order: order * 10 + 10,
           })),
       });
     } catch (err) {
@@ -146,46 +171,6 @@
       <input id="stream-end" class="input" type="datetime-local" bind:value={endsAt} />
     </div>
 
-    <div class="field">
-      <label for="stream-minutes">Хвилини перегляду</label>
-      <input
-        id="stream-minutes"
-        class="input"
-        type="number"
-        min="10"
-        max="360"
-        step="10"
-        bind:value={watchMinutes}
-      />
-    </div>
-
-    <div class="field">
-      <label for="stream-token-type">Тип жетонів</label>
-      <div class="row">
-        <img
-          class="token-form-icon"
-          src={selectedToken?.icon || DEFAULT_TOKEN_ICON}
-          alt=""
-        />
-        <select id="stream-token-type" class="select inline" bind:value={tokenTypeId}>
-          {#each tokenTypes as type (type.id)}
-            <option value={type.id}>{type.name}</option>
-          {:else}
-            <option value={0}>Немає типів жетонів</option>
-          {/each}
-        </select>
-        <input
-          class="input"
-          style="width: 84px"
-          type="number"
-          min="0"
-          max="99"
-          bind:value={tokenAmount}
-          aria-label="Кількість жетонів"
-        />
-      </div>
-    </div>
-
     <div class="field span-2">
       <label for="stream-url">Власне посилання на стрим</label>
       <div class="row">
@@ -203,52 +188,45 @@
     </div>
 
     <div class="field span-2">
-      <div id="stream-milestones-label" class="field-label">Нагороди та жетони за часом</div>
+      <div id="stream-milestones-label" class="field-label">Нагороди та жетони за часом перегляду</div>
       <div class="editor-list" role="group" aria-labelledby="stream-milestones-label">
         {#each rewards as reward, index (reward.key)}
-          {#if reward.kind === 'tokens'}
-            <div class="milestone-row">
-              <input
-                class="input"
-                type="number"
-                min="1"
-                max={watchMinutes}
-                bind:value={reward.watch_minutes}
-                aria-label="Хвилини перегляду"
-              />
+          <div class="milestone-row">
+            <input
+              class="input"
+              type="number"
+              min="1"
+              bind:value={reward.watch_minutes}
+              aria-label="Хвилини перегляду"
+            />
+            {#if reward.kind === 'tokens'}
               <div class="token-milestone-input">
-                <img src={selectedToken?.icon || DEFAULT_TOKEN_ICON} alt="" />
+                <img src={tokenIcon(reward.token_type_id)} alt="" />
+                <select class="select" bind:value={reward.token_type_id} aria-label="Тип жетонів">
+                  {#each tokenTypes as type (type.id)}
+                    <option value={type.id}>{type.name}</option>
+                  {:else}
+                    <option value={0}>Немає типів жетонів</option>
+                  {/each}
+                </select>
                 <input
                   class="input"
                   type="number"
                   min="1"
-                  max="99"
+                  max="999"
                   bind:value={reward.amount}
-                  aria-label="Додаткові жетони"
+                  aria-label="Кількість жетонів"
                 />
               </div>
-              <button class="icon-btn small" type="button" onclick={() => removeReward(index)} title="Видалити">
-                <Icon name="trash" size={14} />
-              </button>
-            </div>
-          {:else}
-            <div class="milestone-row">
-              <input
-                class="input"
-                type="number"
-                min="1"
-                max={watchMinutes}
-                bind:value={reward.watch_minutes}
-                aria-label="Хвилини перегляду"
-              />
+            {:else}
               <input class="input" bind:value={reward.name} placeholder="Наприклад, камуфляж" aria-label="Нагорода" />
-              <button class="icon-btn small" type="button" onclick={() => removeReward(index)} title="Видалити">
-                <Icon name="trash" size={14} />
-              </button>
-            </div>
-          {/if}
+            {/if}
+            <button class="icon-btn small" type="button" onclick={() => removeReward(index)} title="Видалити">
+              <Icon name="trash" size={14} />
+            </button>
+          </div>
         {:else}
-          <div class="empty">Додаткових нагород і жетонів поки немає.</div>
+          <div class="empty">Нагород і жетонів поки немає.</div>
         {/each}
         <div class="row milestone-actions">
           <button class="btn ghost" type="button" onclick={addReward}>

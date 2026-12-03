@@ -10,7 +10,6 @@
     tokenTypes: TokenType[];
     hidePast: boolean;
     milestoneEvents: MilestoneEvent[];
-    mainEvents: number[];
     now: number;
     onedit: (stream: StreamRow) => void;
     onadd: () => void;
@@ -23,7 +22,6 @@
     tokenTypes,
     hidePast,
     milestoneEvents,
-    mainEvents,
     now,
     onedit,
     onadd,
@@ -49,7 +47,7 @@
     const durationMinutes = Math.max(s.watch_minutes || 0, milestoneMinutes);
     return startOf(s) + durationMinutes * 60_000;
   };
-  const isFullyClaimed = (s: StreamRow) => isStreamClaimed(s, milestoneEvents, mainEvents);
+  const isFullyClaimed = (s: StreamRow) => isStreamClaimed(s, milestoneEvents);
 
   const isLive = (s: StreamRow) => now >= startOf(s) && now <= finishOf(s);
   const isPast = (s: StreamRow) => finishOf(s) < now;
@@ -213,17 +211,10 @@
 
     <div class="srow-info">
       <div class="badges">
-        <span class="badge badge-time">{stream.watch_minutes} ХВ</span>
-        {#each stream.tokens as token (token.token_type_id)}
+        {#each tokenMilestones(stream) as milestone, i (milestone.id)}
+          <span class={`badge ${i === 0 ? 'badge-time' : 'badge-mile-time'}`}>{milestone.watch_minutes} ХВ</span>
           <span class="badge badge-token">
-            <img src={tokenSrc(token.token_type_id)} alt="" />
-            {token.amount}
-          </span>
-        {/each}
-        {#each tokenMilestones(stream) as milestone (milestone.id)}
-          <span class="badge badge-mile-time">{milestone.watch_minutes} ХВ</span>
-          <span class="badge badge-token">
-            <img src={tokenSrc(stream.tokens[0]?.token_type_id ?? 0)} alt="" />
+            <img src={tokenSrc(milestone.token_type_id ?? 0)} alt="" />
             {milestone.amount}
           </span>
         {/each}

@@ -127,3 +127,9 @@
   .srow { grid-template-columns: 1fr auto; }
   .srow-info { grid-column: 1 / -1; order: 3; }
 }
+
+/* ---------- Форма стриму: рядок жетонної віхи (час | тип жетона + кількість | видалити) ---------- */
+.token-milestone-input { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.token-milestone-input img { width: 24px; height: 24px; flex: none; object-fit: contain; }
+.token-milestone-input .select { flex: 1; min-width: 0; }
+.token-milestone-input .input { width: 76px; flex: none; }
