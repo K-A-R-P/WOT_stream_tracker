@@ -54,8 +54,14 @@ pub fn all() -> Vec<Migration> {
         },
         Migration {
             version: 9,
-            description: "token icon label rename (no database change)",
-            sql: include_str!("../migrations/009_token_icon_labels.sql"),
+            description: "rename main token to Легенди натиску",
+            sql: include_str!("../migrations/009_rename_festive_token.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 10,
+            description: "restore token type name after icon label rename",
+            sql: include_str!("../migrations/010_restore_icon_label_name.sql"),
             kind: MigrationKind::Up,
         },
     ]
