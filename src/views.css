@@ -133,3 +133,21 @@
 .token-milestone-input img { width: 24px; height: 24px; flex: none; object-fit: contain; }
 .token-milestone-input .select { flex: 1; min-width: 0; }
 .token-milestone-input .input { width: 76px; flex: none; }
+
+/* ---------- Обмін пакетами ---------- */
+.exchange-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.exchange-card { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; padding: 14px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.02); }
+.exchange-card .btn { margin-top: 4px; }
+.exchange-card .hint { margin: 0; line-height: 1.45; }
+.check-row { display: flex; align-items: center; gap: 9px; color: rgba(243,245,248,.82); font-size: 12px; cursor: pointer; }
+.check-row input { accent-color: #e8b84b; width: 15px; height: 15px; cursor: pointer; }
+.file-btn { position: relative; overflow: hidden; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.exchange-file { color: #e8b84b; font-size: 11px; word-break: break-all; }
+.exchange-preview { width: 100%; padding: 10px; color: rgba(243,245,248,.8); background: rgba(232,184,75,.07); border-left: 2px solid rgba(232,184,75,.6); font-size: 12px; line-height: 1.5; }
+.exchange-preview b { color: #e8b84b; }
+.exchange-warnings { width: 100%; max-height: 110px; overflow: auto; padding: 8px 10px; color: #ffb08f; background: rgba(255,107,61,.08); font-size: 11px; line-height: 1.5; }
+
+@media (max-width: 1100px) {
+  .exchange-grid { grid-template-columns: 1fr; }
+}

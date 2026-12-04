@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import TokenTypesEditor from './TokenTypesEditor.svelte';
+  import ExchangeView from './ExchangeView.svelte';
   import { api } from './api';
   import { setSetting } from './db';
   import type { Settings, Snapshot } from './types';
@@ -12,11 +13,12 @@
 
   let { snapshot, onchanged }: Props = $props();
 
-  type Tab = 'general' | 'links' | 'tokens' | 'sounds';
+  type Tab = 'general' | 'links' | 'tokens' | 'exchange' | 'sounds';
   const tabs: Array<{ id: Tab; label: string }> = [
     { id: 'general', label: 'Поведінка' },
     { id: 'links', label: 'Посилання' },
     { id: 'tokens', label: 'Типи жетонів' },
+    { id: 'exchange', label: 'Обмін' },
     { id: 'sounds', label: 'Звуки' },
   ];
 
@@ -148,6 +150,8 @@
     {:else if tab === 'tokens'}
       <h3 class="set-title">Типи жетонів</h3>
       <TokenTypesEditor types={snapshot.tokenTypes} onchange={onchanged} />
+    {:else if tab === 'exchange'}
+      <ExchangeView {snapshot} onchanged={onchanged} />
     {:else if tab === 'sounds'}
       <h3 class="set-title">Звуки</h3>
       {@render sw('play_event_sounds', 'Звуки подій', 'Початок і завершення стриму')}

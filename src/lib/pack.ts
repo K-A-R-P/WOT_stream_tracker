@@ -2,7 +2,6 @@
 import {
   DEFAULT_REWARD_ICON,
   DEFAULT_TOKEN_ICON,
-  getDb,
   saveReward,
   saveStream,
   saveTokenType,
@@ -71,7 +70,7 @@ function localToIso(local: string): string | null {
 function isoToLocal(value: string): string | null {
   const d = new Date(value);
   if (!Number.isFinite(d.getTime())) return null;
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 function streamFinish(stream: StreamRow): number {
@@ -430,7 +429,9 @@ function rewardInput(reward: PackReward, typeIds: Map<string, number>, sortOrder
     name: reward.name,
     cost: reward.cost,
     icon: reward.icon,
-    expires_at: reward.expiresAt ? new Date(reward.expiresAt).toISOString().slice(0, 16) : null,
+    expires_at: reward.expiresAt
+      ? (isoToLocal(reward.expiresAt)?.replace(' ', 'T') ?? null)
+      : null,
     sort_order: sortOrder,
   };
 }
@@ -473,25 +474,18 @@ function streamInput(entry: ImportPlan['streams'][number], typeIds: Map<string, 
 }
 
 export async function applyImport(plan: ImportPlan): Promise<void> {
-  const db = await getDb();
-  await db.execute('BEGIN IMMEDIATE');
-  try {
-    for (const type of plan.newTypes) {
-      const id = await saveTokenType({ name: type.name, icon: type.icon, sort_order: type.sortOrder });
-      if (id) plan.typeIds.set(nameKey(type.name), id);
-    }
-    const rewardCount = plan.newRewards.length;
-    for (let i = 0; i < plan.newRewards.length; i += 1) {
-      const input = rewardInput(plan.newRewards[i], plan.typeIds, (rewardCount + i) * 10 + 10);
-      if (input.token_type_id) await saveReward(input);
-    }
-    for (const entry of plan.streams) {
-      if (!entry.update && entry.existing) continue;
-      await saveStream(streamInput(entry, plan.typeIds));
-    }
-    await db.execute('COMMIT');
-  } catch (error) {
-    await db.execute('ROLLBACK');
-    throw error;
+  // Плагін SQL тримає пул з'єднань, тому BEGIN/COMMIT через execute не надійні.
+  // Ідемпотентність забезпечують натуральні ключі: повторний імпорт нічого не дублює.
+  for (const type of plan.newTypes) {
+    const id = await saveTokenType({ name: type.name, icon: type.icon, sort_order: type.sortOrder });
+    if (id) plan.typeIds.set(nameKey(type.name), id);
+  }
+  for (let i = 0; i < plan.newRewards.length; i += 1) {
+    const input = rewardInput(plan.newRewards[i], plan.typeIds, i * 10 + 10);
+    if (input.token_type_id) await saveReward(input);
+  }
+  for (const entry of plan.streams) {
+    if (!entry.update && entry.existing) continue;
+    await saveStream(streamInput(entry, plan.typeIds));
   }
 }
