@@ -60,14 +60,13 @@ header, .stage, .lower > div, .dock { animation: rise .7s cubic-bezier(.2,.8,.2,
   0% { background-position: -40% 0; }
   100% { background-position: 140% 0; }
 }
-.stage.air { filter: drop-shadow(0 0 18px rgba(255,107,61,.15)); }
-.stage > .stage-glow { position: absolute; inset: -20px; border-radius: 4px; pointer-events: none; z-index: 0;
-  background: radial-gradient(ellipse at center, rgba(255,107,61,.12) 0%, transparent 70%);
-  box-shadow: inset 0 0 0 1px rgba(232,184,75,.16), inset 0 0 22px rgba(255,107,61,.1);
+.stage > .stage-glow { position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background: radial-gradient(ellipse at center, rgba(255,107,61,.1) 0%, transparent 70%);
+  box-shadow: inset 0 0 0 1px rgba(232,184,75,.16), inset 0 0 12px rgba(255,107,61,.05);
   animation: breathe 3.2s ease-in-out infinite; }
 @keyframes breathe {
-  0%, 100% { opacity: .4; transform: scale(.98); box-shadow: inset 0 0 0 1px rgba(232,184,75,.12), inset 0 0 18px rgba(255,107,61,.07); }
-  50% { opacity: .85; transform: scale(1.03); box-shadow: inset 0 0 0 1px rgba(255,180,90,.42), inset 0 0 28px rgba(255,107,61,.24); }
+  0%, 100% { opacity: .4; box-shadow: inset 0 0 0 1px rgba(232,184,75,.16), inset 0 0 12px rgba(255,107,61,.05); }
+  50% { opacity: .9; box-shadow: inset 0 0 0 1px rgba(255,180,90,.42), inset 0 0 34px rgba(255,107,61,.24); }
 }
 .stage.air h1 { position: relative; animation: glitch-skew 4.5s infinite linear alternate-reverse; }
 .stage.air h1::before,
