@@ -66,6 +66,8 @@
   let tokenIndex = $state(0);
   let tokenPulses = $state<{ id: number; delta: number }[]>([]);
   let tokenBump = $state(0);
+  let tokenRipple = $state(false);
+  let tokenRippleTimer: number | undefined;
   let pulseSeq = 0;
   let pulseTimers: number[] = [];
   const knownTotals = new Map<number, number>();
@@ -241,6 +243,9 @@
         ? 'Найближчий стрим'
         : 'Останній стрим',
   );
+  const heroDateText = $derived(
+    heroStream ? formatDate(heroStream.starts_at) : 'Розклад порожній',
+  );
 
   // У шапці показуємо лише ті жетони, для яких є стрими.
   const visibleTokenTypes = $derived.by(() => {
@@ -289,6 +294,10 @@
       const id = ++pulseSeq;
       tokenPulses = [...tokenPulses, { id, delta }];
       tokenBump = id;
+      tokenRipple = false;
+      requestAnimationFrame(() => (tokenRipple = true));
+      window.clearTimeout(tokenRippleTimer);
+      tokenRippleTimer = window.setTimeout(() => (tokenRipple = false), 700);
       const timer = window.setTimeout(() => {
         tokenPulses = tokenPulses.filter((pulse) => pulse.id !== id);
         pulseTimers = pulseTimers.filter((pending) => pending !== timer);
@@ -683,6 +692,20 @@
 
   onMount(() => {
     let unlisten: (() => void) | undefined;
+    const particleHost = document.getElementById('particles');
+    if (particleHost && animOn && !particleHost.childElementCount) {
+      for (let i = 0; i < 18; i += 1) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.left = `${Math.random() * 100}%`;
+        p.style.animationDuration = `${8 + Math.random() * 14}s`;
+        p.style.animationDelay = `${Math.random() * 12}s`;
+        const size = 1.5 + Math.random() * 2.5;
+        p.style.width = `${size}px`;
+        p.style.height = `${size}px`;
+        particleHost.appendChild(p);
+      }
+    }
     const clockTimer = window.setInterval(() => {
       now = Date.now();
     }, 1000);
@@ -811,6 +834,8 @@
       window.clearInterval(viewingTimer);
       pulseTimers.forEach((timer) => window.clearTimeout(timer));
       pulseTimers = [];
+      window.clearTimeout(tokenRippleTimer);
+      particleHost?.replaceChildren();
       unlisten?.();
     };
   });
@@ -818,6 +843,7 @@
 
 <div class="bg-layer" aria-hidden="true"><div class="bg-img"></div></div>
 <div class="grain" aria-hidden="true"></div>
+<div class="fx-particles" id="particles" aria-hidden="true"></div>
 
 <div class="bars top titlebar" data-tauri-drag-region>
   <span class="tb-title" data-tauri-drag-region>WOT STREAM TRACKER</span>
@@ -869,7 +895,8 @@
             <img src={rotatingToken.icon} alt="" />
             <span>{rotatingToken.name}</span>
           </div>
-          <div class="num">
+          <div class="num" class:bump={tokenRipple}>
+            {#if tokenRipple}<span class="ripple" aria-hidden="true"></span>{/if}
             {#each tokenPulses as pulse (pulse.id)}
               <span class="fly" class:neg={pulse.delta < 0}>{pulse.delta > 0 ? `+${pulse.delta}` : pulse.delta}</span>
             {/each}
@@ -885,6 +912,7 @@
     {#if view === 'home'}
     <section class="stage" class:air={heroIsLive}>
       {#if heroIsLive}
+        <div class="stage-glow"></div>
         <div class="rec"><i></i>REC <span>{recCode}</span></div>
       {/if}
       <div>
@@ -898,8 +926,8 @@
             <span class="live">Очікування</span>
           {/if}
         </div>
-        <h1 class="display">
-          {heroStream ? formatDate(heroStream.starts_at) : 'Розклад порожній'}
+        <h1 class="display" data-text={heroDateText}>
+          {heroDateText}
           {#if heroStream?.ends_at}
             <span class="stream-hours">{streamHours(heroStream)} год</span>
           {/if}
