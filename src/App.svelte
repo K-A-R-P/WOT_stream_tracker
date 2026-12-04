@@ -29,6 +29,7 @@
   import { isStreamClaimed } from './lib/claimed';
   import { tilt } from './lib/tilt';
   import { tooltip } from './lib/tooltip';
+  import { rewardFlash } from './lib/rewardFlash';
   import type { Snapshot, StreamInput, StreamRow } from './lib/types';
 
   type ToastKind = 'success' | 'warn' | 'error';
@@ -117,6 +118,7 @@
     const hero = heroStream;
     return hero && liveStreams.some((stream) => stream.id === hero.id) ? hero : null;
   });
+  const heroIsLive = $derived(!!liveStream && liveStream.id === heroStream?.id);
   const upcomingPool = $derived(
     futureStreams.filter((stream) => stream.id !== heroStream?.id),
   );
@@ -153,6 +155,14 @@
 
   $effect(() => {
     document.documentElement.classList.toggle('no-anim', !animOn);
+  });
+
+  // Червона крапка в треї синхронна з тим, що герой показує «В ефірі».
+  $effect(() => {
+    const live = heroIsLive;
+    void api.setTrayLive(live).catch(() => {
+      // Команда недоступна поза Tauri.
+    });
   });
 
   // Плавний перехід між екранами (View Transitions API, кросфейд); без підтримки — миттєво
@@ -873,8 +883,8 @@
     </header>
 
     {#if view === 'home'}
-    <section class="stage">
-      {#if liveStream && liveStream.id === heroStream?.id}
+    <section class="stage" class:air={heroIsLive}>
+      {#if heroIsLive}
         <div class="rec"><i></i>REC <span>{recCode}</span></div>
       {/if}
       <div>
@@ -882,7 +892,7 @@
           {heroLabel}
           {#if heroStream && isFullyClaimed(heroStream)}
             <span class="live">Переглянуто</span>
-          {:else if liveStream && heroStream?.id === liveStream.id}
+          {:else if heroIsLive}
             <span class="live on-air">В ефірі</span>
           {:else if heroStream}
             <span class="live">Очікування</span>
@@ -901,7 +911,7 @@
             watched={effectiveMinutes(heroStream, now)}
             {tokenSrc}
           />
-          {#if liveStream && liveStream.id === heroStream?.id}
+          {#if heroIsLive}
             <button class="cta" type="button" onclick={() => void openStream(heroStream!)}>
               <span>Відкрити стрім →</span>
             </button>
@@ -914,10 +924,12 @@
         {/if}
       </div>
       <div class="clock">
-        <div class="digits">{heroCountdown}</div>
-        <small>{heroCountdownCaption}</small>
-        <div class="line"></div>
-      {#if liveStream && liveStream.id === heroStream?.id && liveTarget}
+        {#if !heroIsLive}
+          <div class="digits">{heroCountdown}</div>
+          <small>{heroCountdownCaption}</small>
+          <div class="line"></div>
+        {/if}
+      {#if heroIsLive && liveTarget}
         <div class="ring" use:tooltip={`До нагороди: ${formatCountdown(Math.max(0, (liveTarget - liveElapsedMin) * 60_000))}`}>
           <div class="ring-box" class:burst>
             <svg viewBox="0 0 160 160" aria-hidden="true">
@@ -1046,7 +1058,7 @@
               style={`transform: translateX(-${rewardStep * rewardStepPx}px)`}
             >
               {#each rewardTrack as reward, index (index)}
-                <div class="shot" class:unlocked={reward.unlocked} style={`--i:${index % 6}`} use:tilt>
+                <div class="shot" class:unlocked={reward.unlocked} style={`--i:${index % 6}`} use:tilt use:rewardFlash={{ id: reward.id, unlocked: reward.unlocked }}>
                   <div class="sh-head">
                     <img src={reward.token_icon} alt="" />
                     <span>{reward.name}</span>

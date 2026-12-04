@@ -15,6 +15,27 @@ pub fn set_minimize_to_tray(state: State<'_, AppState>, enabled: bool) {
     state.minimize_to_tray.store(enabled, Ordering::Relaxed);
 }
 
+/// Червона крапка на іконці в треї, поки йде стрим.
+#[tauri::command]
+pub fn set_tray_live(app: AppHandle, live: bool) {
+    if let Some(tray) = app.tray_by_id("main") {
+        let bytes: &[u8] = if live {
+            include_bytes!("../icons/tray-live.png")
+        } else {
+            include_bytes!("../icons/tray.png")
+        };
+        if let Ok(icon) = tauri::image::Image::from_bytes(bytes) {
+            let _ = tray.set_icon(Some(icon));
+        }
+        let tooltip = if live {
+            "WOT Stream Tracker — у ефірі"
+        } else {
+            "WOT Stream Tracker"
+        };
+        let _ = tray.set_tooltip(Some(tooltip));
+    }
+}
+
 pub fn show_window_internal(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();

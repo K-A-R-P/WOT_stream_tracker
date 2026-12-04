@@ -39,6 +39,13 @@ header, .stage, .lower > div, .dock { animation: rise .7s cubic-bezier(.2,.8,.2,
     linear-gradient(var(--c), var(--c)) top right / 20px 2px no-repeat, linear-gradient(var(--c), var(--c)) top right / 2px 20px no-repeat,
     linear-gradient(var(--c), var(--c)) bottom left / 20px 2px no-repeat, linear-gradient(var(--c), var(--c)) bottom left / 2px 20px no-repeat,
     linear-gradient(var(--c), var(--c)) bottom right / 20px 2px no-repeat, linear-gradient(var(--c), var(--c)) bottom right / 2px 20px no-repeat; }
+.stage.air::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  box-shadow: inset 0 0 0 1px rgba(232,184,75,.16), inset 0 0 22px rgba(255,107,61,.1);
+  animation: frameAirGlow 2.2s ease-in-out infinite; }
+@keyframes frameAirGlow {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgba(232,184,75,.14), inset 0 0 18px rgba(255,107,61,.07); }
+  50% { box-shadow: inset 0 0 0 1px rgba(255,180,90,.42), inset 0 0 28px rgba(255,107,61,.24); }
+}
 .stage > .rec { position: absolute; z-index: 3; top: 18px; right: 26px; display: flex; align-items: center; gap: 8px;
   color: rgba(243,245,248,.85); font: 800 11px "Segoe UI", sans-serif; letter-spacing: .18em; }
 .rec i { width: 9px; height: 9px; border-radius: 50%; background: #ff3d3d; box-shadow: 0 0 10px #ff3d3d; animation: blink 1.1s ease-in-out infinite; }
@@ -51,6 +58,9 @@ header, .stage, .lower > div, .dock { animation: rise .7s cubic-bezier(.2,.8,.2,
 /* Кільце прогресу */
 .ring { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin-top: 12px; }
 .ring-box { position: relative; width: 150px; height: 150px; }
+.stage.air .ring { margin-top: 0; }
+.stage.air .ring-box { width: 186px; height: 186px; }
+.stage.air .ring-num { font-size: 40px; }
 .ring-box svg { width: 100%; height: 100%; overflow: visible; }
 .ring-tick { stroke: rgba(255,255,255,.22); stroke-width: 1.2; }
 .ring-tick.major { stroke: rgba(255,255,255,.45); stroke-width: 1.8; }
@@ -126,6 +136,18 @@ header, .stage, .lower > div, .dock { animation: rise .7s cubic-bezier(.2,.8,.2,
 @keyframes foil { to { background-position: -50% 0; } }
 .sh-bar i { animation: barfill 1.1s cubic-bezier(.2,.8,.2,1) .4s backwards; }
 @keyframes barfill { from { width: 0; } }
+
+/* Нагорода щойно відкрита: картка спалахує, іскри летять поверх усього */
+.shot.just-unlocked { animation: rewardFlash 1.1s ease-out; }
+@keyframes rewardFlash {
+  0% { box-shadow: 0 0 0 0 rgba(255,215,106,0), 0 14px 34px rgba(0,0,0,.3); }
+  24% { border-color: #ffe9a8; box-shadow: 0 0 0 3px rgba(255,215,106,.8), 0 0 44px rgba(255,215,106,.7); filter: brightness(1.35); }
+  100% { box-shadow: 0 0 24px rgba(232,184,75,.14), 0 14px 34px rgba(0,0,0,.3); filter: none; }
+}
+.reward-burst { position: fixed; z-index: 95; width: 0; height: 0; pointer-events: none; }
+.reward-burst i { position: absolute; left: 0; top: 0; width: var(--sz); height: var(--sz); border-radius: 50%;
+  background: #ffe9a8; box-shadow: 0 0 8px #ffd25a;
+  animation: spark .95s var(--dl) cubic-bezier(.1,.7,.3,1) both; }
 
 /* ---------- Вимкнення ефектів (налаштування або prefers-reduced-motion) ---------- */
 html.no-anim *, html.no-anim *::before, html.no-anim *::after { animation: none !important; }

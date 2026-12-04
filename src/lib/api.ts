@@ -25,6 +25,7 @@ export const api = {
   quit: () => invoke<void>('quit_app'),
   setMinimizeToTray: (enabled: boolean) =>
     invoke<void>('set_minimize_to_tray', { enabled }),
+  setTrayLive: (live: boolean) => invoke<void>('set_tray_live', { live }),
   openSoundsDir: () => invoke<void>('open_sounds_dir'),
   enableAutostart: () => enable(),
   disableAutostart: () => disable(),

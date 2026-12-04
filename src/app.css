@@ -11,6 +11,7 @@
   --muted-2: #637385;
   --gold: #e8b84b;
   --gold-soft: rgba(232, 184, 75, 0.14);
+  --gold-bar: linear-gradient(90deg, #8a5f1e, #e8b84b 55%, #ffd76a 82%, #ff8a3d);
   --font-display: "Bahnschrift SemiCondensed", Bahnschrift, "Arial Narrow", Impact, "Segoe UI", sans-serif;
   --violet: #9a63ff;
   --violet-soft: rgba(154, 99, 255, 0.14);

@@ -14,7 +14,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", "Вийти", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&toggle, &settings, &sounds, &separator, &quit])?;
 
-    let mut builder = TrayIconBuilder::new()
+    let mut builder = TrayIconBuilder::with_id("main")
         .tooltip("WOT Stream Tracker")
         .show_menu_on_left_click(false)
         .menu(&menu);

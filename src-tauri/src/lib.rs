@@ -61,6 +61,7 @@ pub fn run() {
             commands::toggle_window,
             commands::quit_app,
             commands::set_minimize_to_tray,
+            commands::set_tray_live,
             commands::open_url,
             commands::resolve_drops_stream,
             commands::play_sound,

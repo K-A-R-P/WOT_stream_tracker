@@ -18,7 +18,7 @@
   height: 100%;
   width: 0;
   border-radius: 2px;
-  background: linear-gradient(90deg, #8a5f1e, #e8b84b 62%, #ffd76a);
+  background: var(--gold-bar);
   box-shadow: 0 0 14px rgba(232,184,75,.55);
   transition: width .6s cubic-bezier(.2,.8,.2,1);
 }

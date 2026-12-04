@@ -1,6 +1,7 @@
 <script lang="ts">
   import RewardsEditor from './RewardsEditor.svelte';
   import Icon from './Icon.svelte';
+  import { rewardFlash } from './rewardFlash';
   import { pluralTokens } from './format';
   import type { RewardRow, TokenType } from './types';
 
@@ -31,7 +32,7 @@
     {#if rewards.length}
       <div class="rgrid">
         {#each rewards as reward (reward.id)}
-          <div class="shot" class:unlocked={reward.unlocked}>
+          <div class="shot" class:unlocked={reward.unlocked} use:rewardFlash={{ id: reward.id, unlocked: reward.unlocked }}>
             <div class="sh-head">
               <img src={reward.token_icon} alt="" />
               <span>{reward.name}</span>
