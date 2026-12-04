@@ -50,7 +50,6 @@
       key: nextKey++,
       name: 'Новий жетон',
       icon: DEFAULT_TOKEN_ICON,
-      color: '#e8b84b',
       sort_order: draft.length * 10 + 10,
     });
   }
@@ -110,7 +109,6 @@
           id: item.id,
           name: item.name.trim(),
           icon: item.icon || DEFAULT_TOKEN_ICON,
-          color: item.color,
           sort_order: i * 10 + 10,
         });
       }

@@ -69,7 +69,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
     db.select<TokenTypeRow[]>('SELECT * FROM token_types ORDER BY sort_order, id'),
     db.select<RewardDbRow[]>(
       `SELECT r.id, r.token_type_id, r.name, r.cost, r.icon, r.expires_at, r.sort_order,
-              tt.name AS token_name, tt.color AS token_color, tt.icon AS token_icon,
+              tt.name AS token_name, tt.icon AS token_icon,
               COALESCE((
                 SELECT SUM(sr.amount)
                 FROM stream_rewards sr
@@ -345,16 +345,16 @@ export async function saveTokenType(input: TokenTypeInput): Promise<number> {
   const db = await getDb();
   if (input.id) {
     await db.execute(
-      `UPDATE token_types SET name = $1, icon = $2, color = $3, sort_order = $4
-       WHERE id = $5`,
-      [input.name, input.icon, input.color, input.sort_order, input.id],
+      `UPDATE token_types SET name = $1, icon = $2, sort_order = $3
+       WHERE id = $4`,
+      [input.name, input.icon, input.sort_order, input.id],
     );
     return input.id;
   }
   const result = await db.execute(
-    `INSERT INTO token_types (name, icon, color, sort_order)
-     VALUES ($1, $2, $3, $4)`,
-    [input.name, input.icon, input.color, input.sort_order],
+    `INSERT INTO token_types (name, icon, sort_order)
+     VALUES ($1, $2, $3)`,
+    [input.name, input.icon, input.sort_order],
   );
   return result.lastInsertId ?? 0;
 }

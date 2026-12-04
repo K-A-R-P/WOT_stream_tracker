@@ -40,7 +40,6 @@ export interface TokenType {
   name: string;
   /** Шлях до PNG або data URL. */
   icon: string;
-  color: string;
   sort_order: number;
 }
 
@@ -89,7 +88,6 @@ export interface RewardRow {
   expires_at: string | null;
   sort_order: number;
   token_name: string;
-  token_color: string;
   token_icon: string;
   collected: number;
   unlocked: boolean;
@@ -160,7 +158,6 @@ export interface TokenTypeInput {
   id?: number;
   name: string;
   icon: string;
-  color: string;
   sort_order: number;
 }
 
