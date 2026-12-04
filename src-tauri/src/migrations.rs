@@ -52,5 +52,11 @@ pub fn all() -> Vec<Migration> {
             sql: include_str!("../migrations/008_unified_milestones.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 9,
+            description: "rename main token to Легенди натиску",
+            sql: include_str!("../migrations/009_rename_festive_token.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }

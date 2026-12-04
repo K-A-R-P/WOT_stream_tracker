@@ -16,7 +16,7 @@
 
   const bundledIcons: IconOption[] = [
     { label: 'Звичайний жетон', src: '/token-icons/nt.png' },
-    { label: 'Святковий жетон', src: '/token-icons/festive_token.png' },
+    { label: 'Легенди натиску', src: '/token-icons/festive_token.png' },
     { label: 'Жахи WOT', src: '/token-icons/pumpkin_tokens.png' },
     { label: 'Нагорода', src: '/token-icons/prise.png' },
   ];
@@ -26,6 +26,7 @@
   let nextKey = $state(10_000);
   let error = $state('');
   let saving = $state(false);
+  let openPicker = $state<number | null>(null);
 
   // Усі доступні PNG: вбудовані та вже завантажені користувачем.
   const iconOptions = $derived.by<IconOption[]>(() => {
@@ -90,6 +91,11 @@
     }
   }
 
+  function closePicker(event: PointerEvent) {
+    const target = event.target as Element | null;
+    if (!target?.closest('.token-editor')) openPicker = null;
+  }
+
   async function save() {
     if (!draft.every((item) => item.name.trim())) {
       error = 'Кожен тип має мати назву.';
@@ -117,11 +123,23 @@
   }
 </script>
 
+<svelte:window onpointerdown={closePicker} />
+
 <div class="form-grid single">
   <div class="editor-list">
     {#each draft as item, index (item.key)}
       <div class="editor-item token-editor">
         <div class="token-editor-main">
+          <button
+            class="token-pic"
+            type="button"
+            aria-label="Вибрати іконку жетона"
+            aria-expanded={openPicker === index}
+            use:tooltip={'Вибрати іконку'}
+            onclick={() => (openPicker = openPicker === index ? null : index)}
+          >
+            <img src={item.icon || DEFAULT_TOKEN_ICON} alt="" />
+          </button>
           <input class="input" bind:value={item.name} aria-label="Назва типу жетона" />
           <label class="btn ghost upload-btn" use:tooltip={'Завантажити власний PNG'}>
             <Icon name="plus" size={13} />
@@ -133,21 +151,27 @@
           </button>
         </div>
 
-        <div class="icon-picker" role="group" aria-label="Іконка типу жетона">
-          {#each iconOptions as icon (icon.src)}
-            <button
-              class="icon-option"
-              class:selected={item.icon === icon.src}
-              type="button"
-              use:tooltip={icon.label}
-              aria-label={icon.label}
-              aria-pressed={item.icon === icon.src}
-              onclick={() => (item.icon = icon.src)}
-            >
-              <img src={icon.src} alt="" />
-            </button>
-          {/each}
-        </div>
+        {#if openPicker === index}
+          <div class="token-popover" role="listbox" aria-label="Іконки жетонів">
+            {#each iconOptions as icon (icon.src)}
+              <button
+                class="icon-option"
+                class:selected={item.icon === icon.src}
+                type="button"
+                role="option"
+                aria-selected={item.icon === icon.src}
+                use:tooltip={icon.label}
+                aria-label={icon.label}
+                onclick={() => {
+                  item.icon = icon.src;
+                  openPicker = null;
+                }}
+              >
+                <img src={icon.src} alt="" />
+              </button>
+            {/each}
+          </div>
+        {/if}
       </div>
     {:else}
       <div class="empty">Типів жетонів поки немає.</div>
