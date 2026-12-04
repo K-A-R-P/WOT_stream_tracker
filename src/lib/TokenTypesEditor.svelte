@@ -15,8 +15,8 @@
   type IconOption = { src: string; label: string };
 
   const bundledIcons: IconOption[] = [
-    { label: 'Звичайний жетон', src: '/token-icons/nt.png' },
-    { label: 'Легенди натиску', src: '/token-icons/festive_token.png' },
+    { label: 'Легенди натиску', src: '/token-icons/nt.png' },
+    { label: 'Святковий жетон', src: '/token-icons/festive_token.png' },
     { label: 'Жахи WOT', src: '/token-icons/pumpkin_tokens.png' },
     { label: 'Нагорода', src: '/token-icons/prise.png' },
   ];
