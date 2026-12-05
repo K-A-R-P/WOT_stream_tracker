@@ -620,8 +620,8 @@
         }
 
         const minutesNow = effectiveMinutes(stream, stamp);
-        // Ручна позначка або давно завершений стрим: події фіксуємо тихо, без звуку й сповіщень.
-        const quiet = stream.watched_source === 'manual' || stamp > finish + 600_000;
+        // Тихо фіксуємо лише давно завершені стріми — ручна позначка теж має сповіщати про нагороду.
+        const quiet = stamp > finish + 600_000;
 
         for (const milestone of stream.rewards) {
           if (milestone.watch_minutes <= 0) continue;
