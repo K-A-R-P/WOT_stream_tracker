@@ -31,7 +31,6 @@
   const fill = $derived(
     lastMinute ? Math.min(100, Math.max(0, (watched / lastMinute) * 100)) : 0,
   );
-  const railInset = $derived(50 / (milestones.length + 1));
 
   function iconOf(reward: StreamReward): string {
     return reward.kind === 'tokens' ? tokenSrc(reward.token_type_id ?? 0) : reward.icon;
@@ -70,12 +69,18 @@
     <div class="bar-scroll">
       <div
         class="bar-inner"
-        style={`--rail-inset:${railInset}%; --nodes:${milestones.length + 1}; min-width:${Math.max(560, (milestones.length + 1) * 120)}px`}
+        style={`min-width:${Math.max(680, (milestones.length + 1) * 140)}px`}
       >
         <div class="bar-rail"><i class="bar-fill" style={`width:${fill}%`}></i></div>
         <div class="bar-nodes">
           {#each nodes as node (node.id)}
-            <div class="bar-node" class:done={node.done} class:next={node.next} use:tooltip={node.start ? 'Початок стриму' : `${node.min} хв · ${node.label}`}>
+            <div
+              class="bar-node"
+              class:done={node.done}
+              class:next={node.next}
+              style={`--pos:${lastMinute ? node.min / lastMinute : 0}`}
+              use:tooltip={node.start ? 'Початок стриму' : `${node.min} хв · ${node.label}`}
+            >
               <div class="bar-card">
                 {#if !node.start}
                   <span class="bar-prize">
