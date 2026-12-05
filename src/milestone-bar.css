@@ -2,7 +2,7 @@
 .milestone-bar { margin-top: 14px; max-width: 100%; }
 
 .bar-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
-.bar-inner { position: relative; height: 106px; padding: 0 84px; }
+.bar-inner { position: relative; height: 108px; padding: 0 84px; }
 
 .ruler { position: absolute; z-index: 0; left: 84px; right: 84px; top: 64px; height: 4px; background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(0,0,0,.4); }
 .ruler .progress { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #8a5f1e, #e8b84b 60%, #ffd76a); box-shadow: 0 0 10px rgba(255,190,80,.5); transition: width .6s cubic-bezier(.2,.8,.2,1); }
@@ -21,10 +21,10 @@
 
 .pt { position: absolute; top: 53px; left: 50%; transform: translateX(-50%); width: 26px; height: 26px; display: grid; place-items: center; }
 .dot { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.45); box-shadow: 0 0 0 3px rgba(5,7,10,.85); transition: .3s; }
-.tank-mark { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); width: 52px; height: 52px; }
+.tank-mark { position: absolute; top: 37px; left: 50%; transform: translateX(-50%); width: 58px; height: 58px; }
 .tank { width: 100%; height: 100%; opacity: .5; filter: drop-shadow(0 0 3px rgba(232,184,75,.25)); transition: opacity .3s; }
-.tank-hole { position: absolute; inset: 8px; width: 36px; height: 36px; display: none; overflow: visible; pointer-events: none; filter: drop-shadow(0 0 4px rgba(255,180,90,.5)); }
-.lab { position: absolute; top: 94px; left: 50%; transform: translateX(-50%); margin: 0; color: rgba(243,245,248,.5); font: 800 12px var(--font-display); letter-spacing: .1em; white-space: nowrap; transition: color .3s; }
+.tank-hole { position: absolute; inset: 9px; width: 40px; height: 40px; display: none; overflow: visible; pointer-events: none; filter: drop-shadow(0 0 4px rgba(255,180,90,.5)); }
+.lab { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); margin: 0; color: rgba(243,245,248,.5); font: 800 12px var(--font-display); letter-spacing: .1em; white-space: nowrap; transition: color .3s; }
 
 .node.done .dot { display: none; }
 .node.done .tank { opacity: 1; filter: drop-shadow(0 0 8px rgba(232,184,75,.5)); }
