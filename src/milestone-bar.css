@@ -21,13 +21,13 @@
 
 .pt { position: absolute; top: 53px; left: 50%; transform: translateX(-50%); width: 26px; height: 26px; display: grid; place-items: center; }
 .dot { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.45); box-shadow: 0 0 0 3px rgba(5,7,10,.85); transition: .3s; }
-.tank-mark { position: absolute; top: 37px; left: 50%; transform: translateX(-50%); width: 58px; height: 58px; }
-.tank { width: 100%; height: 100%; opacity: .5; filter: drop-shadow(0 0 3px rgba(232,184,75,.25)); transition: opacity .3s; }
+.tank-mark { position: absolute; top: 37px; left: calc(50% - 6px); transform: translateX(-50%); width: 58px; height: 58px; }
+.tank { width: 100%; height: 100%; color: #8b98a3; opacity: .55; filter: drop-shadow(0 0 2px rgba(0,0,0,.5)); transition: color .3s, opacity .3s, filter .3s; }
 .tank-hole { position: absolute; inset: 9px; width: 40px; height: 40px; display: none; overflow: visible; pointer-events: none; filter: drop-shadow(0 0 4px rgba(255,180,90,.5)); }
 .lab { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); margin: 0; color: rgba(243,245,248,.5); font: 800 12px var(--font-display); letter-spacing: .1em; white-space: nowrap; transition: color .3s; }
 
 .node.done .dot { display: none; }
-.node.done .tank { opacity: 1; filter: drop-shadow(0 0 8px rgba(232,184,75,.5)); }
+.node.done .tank { color: #a98754; opacity: 1; filter: drop-shadow(0 0 8px rgba(255,190,80,.35)); }
 .node.done .tank-hole { display: block; }
 .node.start.done .dot { display: block; background: #e8b84b; box-shadow: 0 0 0 3px rgba(5,7,10,.85), 0 0 12px rgba(232,184,75,.7); }
 .milestone-bar.at-start .node.start .dot { opacity: 0; }
@@ -35,7 +35,7 @@
 .node.done .lab { color: #e8b84b; }
 
 .node.next .dot { background: #ffd76a; box-shadow: 0 0 0 7px rgba(232,184,75,.14), 0 0 16px #ffd76a; animation: pointPulse 1.8s ease-out infinite; }
-.node.next .tank { opacity: 1; animation: tankPulse 1.8s ease-in-out infinite; }
+.node.next .tank { color: #d6dee5; opacity: 1; animation: tankPulse 1.8s ease-in-out infinite; }
 .node.next .prize-slot .prize { color: #ffd76a; border-color: rgba(232,184,75,.75); background: rgba(232,184,75,.14); box-shadow: 0 0 18px rgba(232,184,75,.2); }
 .node.next .prize-slot b { color: #ffd76a; }
 .node.next .lab { color: #ffd76a; }
