@@ -845,6 +845,46 @@
 <div class="grain" aria-hidden="true"></div>
 <div class="fx-particles" id="particles" aria-hidden="true"></div>
 
+<svg class="bar-defs" width="0" height="0" aria-hidden="true">
+  <defs>
+    <radialGradient id="craterGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#050505" />
+      <stop offset="65%" stop-color="#1a1a1a" />
+      <stop offset="85%" stop-color="#4a4a4a" />
+      <stop offset="100%" stop-color="#7a7a7a" />
+    </radialGradient>
+    <g id="holeShape">
+      <g stroke="#999" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".8">
+        <path d="M100 100 L65 55 L50 45 L35 48" />
+        <path d="M100 100 L145 60 L165 55 L175 40" />
+        <path d="M100 100 L150 120 L170 135 L180 130" />
+        <path d="M100 100 L115 155 L125 175 L118 188" />
+        <path d="M100 100 L55 140 L35 150 L25 165" />
+        <path d="M100 100 L45 95 L25 90" />
+      </g>
+      <polygon points="100,52 122,58 142,72 150,95 144,122 128,142 102,148 76,142 58,125 52,98 62,72 80,58" fill="#5c5c5c" opacity=".85" />
+      <circle cx="100" cy="100" r="46" fill="none" stroke="#e8b84b" stroke-opacity=".5" stroke-width="2" />
+      <g fill="#3a3a3a" stroke="#1f1f1f" stroke-width="2">
+        <polygon points="88,65 100,45 112,65" />
+        <polygon points="122,72 145,62 132,88" />
+        <polygon points="135,102 155,112 132,122" />
+        <polygon points="115,132 118,155 98,136" />
+        <polygon points="82,132 65,148 72,118" />
+        <polygon points="65,98 45,92 68,82" />
+      </g>
+      <polygon points="100,66 116,70 130,82 134,100 128,118 114,130 98,133 80,126 68,112 66,94 74,76 86,68" fill="url(#craterGrad)" stroke="#000" stroke-width="3" />
+    </g>
+    <g id="crosshairShape" fill="#ffd76a">
+      <circle cx="50" cy="50" r="30" fill="none" stroke="#ffd76a" stroke-width="8" />
+      <rect x="46" y="5" width="8" height="23" rx="4" />
+      <rect x="46" y="72" width="8" height="23" rx="4" />
+      <rect x="5" y="46" width="23" height="8" rx="4" />
+      <rect x="72" y="46" width="23" height="8" rx="4" />
+      <circle cx="50" cy="50" r="5" />
+    </g>
+  </defs>
+</svg>
+
 <div class="bars top titlebar" data-tauri-drag-region>
   <span class="tb-title" data-tauri-drag-region>WOT STREAM TRACKER</span>
   <div class="tb-btns">
