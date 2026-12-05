@@ -112,12 +112,14 @@
                 </span>
               {/if}
             </div>
-            <div class="pt">
-              <span class="dot"></span>
-              {#if !node.start}
-                <svg class="hole" viewBox="0 0 200 200" aria-hidden="true"><use href="#holeShape" /></svg>
-              {/if}
-            </div>
+            {#if node.start}
+              <div class="pt"><span class="dot"></span></div>
+            {:else}
+              <div class="tank-mark">
+                <svg class="tank" viewBox="0 0 512 512" aria-hidden="true"><use href="#tankMark" /></svg>
+                <svg class="tank-hole" viewBox="0 0 200 200" aria-hidden="true"><use href="#holeShape" /></svg>
+              </div>
+            {/if}
             <div class="lab">{node.min} ХВ</div>
           </div>
         {/each}
