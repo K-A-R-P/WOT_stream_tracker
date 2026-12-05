@@ -86,7 +86,7 @@
   });
 </script>
 
-<div class="milestone-bar">
+<div class="milestone-bar" class:at-start={fill < 12}>
   {#if milestones.length}
     <div class="bar-scroll">
       <div class="bar-inner" style={`min-width:${Math.max(680, (milestones.length + 1) * 140)}px`}>
