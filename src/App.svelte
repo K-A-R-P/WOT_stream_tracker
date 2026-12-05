@@ -1073,23 +1073,18 @@
                     </span>
                     <span class="up-start">{formatTime(stream.starts_at)}</span>
                   </div>
-                  {#if tokenMilestones(stream).length}
+                  {#if tokenMilestones(stream).length || rewardMilestones(stream).length}
                     <div class="badges">
                       {#each tokenMilestones(stream) as milestone, i (milestone.id)}
-                        <div class="badge-group">
-                          <span class={`badge ${i === 0 ? 'badge-time' : 'badge-mile-time'}`}>{milestone.watch_minutes} ХВ</span>
-                          <span class="badge badge-token">
-                            <img src={tokenSrc(milestone.token_type_id ?? 0)} alt="" />
-                            {milestone.amount}
-                          </span>
-                        </div>
+                        <span class={`badge ${i === 0 ? 'badge-time' : 'badge-mile-time'}`}>{milestone.watch_minutes} ХВ</span>
+                        <span class="badge badge-token">
+                          <img src={tokenSrc(milestone.token_type_id ?? 0)} alt="" />
+                          {milestone.amount}
+                        </span>
                       {/each}
-                    </div>
-                  {/if}
-                  {#if rewardMilestones(stream).length}
-                    <div class="up-extra">
-                      <span class="badge badge-extra">{extraRewardsMinutes(stream)} ХВ</span>
-                      <span class="extra-text">{extraRewardsSummary(stream)}</span>
+                      {#if rewardMilestones(stream).length}
+                        <span class="badge badge-extra">{extraRewardsMinutes(stream)} ХВ · {extraRewardsSummary(stream)}</span>
+                      {/if}
                     </div>
                   {/if}
                 </div>
