@@ -91,7 +91,7 @@
     <div class="bar-scroll">
       <div class="bar-inner" style={`min-width:${Math.max(680, (milestones.length + 1) * 140)}px`}>
         <div class="ruler">
-          <i class="progress" style={`width:max(0px, calc(${fill}% - 40px))`}></i>
+          <i class="progress" style={`width:max(0px, calc(${fill}% - 32px))`}></i>
           <svg class="cursor" style={`left:${fill}%`} viewBox="0 0 100 100" aria-hidden="true"><use href="#crosshairShape" /></svg>
         </div>
         {#each nodes as node, index (node.id)}
