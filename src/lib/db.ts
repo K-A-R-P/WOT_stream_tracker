@@ -18,6 +18,7 @@ export const DEFAULT_TOKEN_ICON = '/token-icons/nt.png';
 export const DEFAULT_REWARD_ICON = '/token-icons/prise.png';
 
 export const DEFAULT_SETTINGS: Settings = {
+  language: 'ua',
   stream_url: DEFAULT_STREAM_URL,
   drops_url: 'https://www.twitch.tv/drops/inventory',
   referral_url: 'https://worldoftanks.eu/referral/08fa2cbbfeae48ff9ed4f114304cfcd3',

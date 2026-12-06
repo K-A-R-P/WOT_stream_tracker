@@ -2,7 +2,8 @@
   import RewardsEditor from './RewardsEditor.svelte';
   import Icon from './Icon.svelte';
   import { rewardFlash } from './rewardFlash';
-  import { pluralTokens } from './format';
+  import { t } from './i18n.svelte';
+  import { pluralTokens } from './i18n.svelte';
   import type { RewardRow, TokenType } from './types';
 
   interface Props {
@@ -18,12 +19,12 @@
 
 <div class="view-head">
   <div>
-    <h2 class="display">Нагороди</h2>
-    <p class="meta">Прогрес за жетонами та керування нагородами</p>
+    <h2 class="display">{t('Нагороди')}</h2>
+    <p class="meta">{t('Прогрес за жетонами та керування нагородами')}</p>
   </div>
   <div class="seg">
-    <button class:on={mode === 'overview'} type="button" onclick={() => (mode = 'overview')}>Огляд</button>
-    <button class:on={mode === 'edit'} type="button" onclick={() => (mode = 'edit')}>Редагувати</button>
+    <button class:on={mode === 'overview'} type="button" onclick={() => (mode = 'overview')}>{t('Огляд')}</button>
+    <button class:on={mode === 'edit'} type="button" onclick={() => (mode = 'edit')}>{t('Редагувати')}</button>
   </div>
 </div>
 
@@ -39,7 +40,7 @@
             </div>
             <div class="sh-img" style={`background-image: url("${reward.icon}")`}></div>
             <div class="sh-foot">
-              {#if reward.unlocked}<b class="unlocked-tag">Відкрито</b>{/if}
+              {#if reward.unlocked}<b class="unlocked-tag">{t('Відкрито')}</b>{/if}
               {reward.collected} / {reward.cost}
             </div>
             <div class="sh-bar">
@@ -49,7 +50,7 @@
               {@const missing = Math.max(0, reward.cost - Number(reward.collected))}
               <div class="lock-hint">
                 <i><Icon name="lock" size={18} /></i>
-                <span>Не вистачає {missing} {pluralTokens(missing)}</span>
+                <span>{t('Не вистачає')} {missing} {pluralTokens(missing)}</span>
               </div>
             {/if}
           </div>
@@ -57,8 +58,8 @@
       </div>
     {:else}
       <div class="empty" style="padding: 40px 0">
-        Нагород не додано.
-        <button class="link-btn" type="button" onclick={() => (mode = 'edit')}>Додати</button>
+        {t('Нагород не додано.')}
+        <button class="link-btn" type="button" onclick={() => (mode = 'edit')}>{t('Додати')}</button>
       </div>
     {/if}
   {:else}

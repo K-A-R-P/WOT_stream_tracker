@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tooltip } from './tooltip';
+  import { t } from './i18n.svelte';
   import type { StreamReward, StreamRow } from './types';
 
   interface Props {
@@ -64,7 +65,7 @@
     ...milestones.map((reward) => ({
       id: reward.id,
       min: reward.watch_minutes,
-      label: reward.kind === 'tokens' ? `+${reward.amount} жетонів` : reward.name || 'Нагорода',
+      label: reward.kind === 'tokens' ? `+${reward.amount} ${t('жетонів')}` : reward.name || t('Нагорода'),
       icon: reward.kind === 'tokens' ? tokenSrc(reward.token_type_id ?? 0) : reward.icon,
       gold: reward.kind === 'tokens',
       done: watched >= reward.watch_minutes,
@@ -102,7 +103,7 @@
             class:next={node.next}
             class:hit={hitIds.includes(node.id)}
             style={`--pos:${index / milestones.length}`}
-            use:tooltip={node.start ? 'Початок стриму' : `${node.min} хв · ${node.label}`}
+            use:tooltip={node.start ? t('Початок стриму') : `${node.min} ${t('хв')} · ${node.label}`}
           >
             <div class="prize-slot">
               {#if !node.start}
@@ -120,7 +121,7 @@
                 <svg class="tank-hole" viewBox="0 0 200 200" aria-hidden="true"><use href="#holeShape" /></svg>
               </div>
             {/if}
-            <div class="lab">{node.min} ХВ</div>
+            <div class="lab">{node.min} {t('ХВ')}</div>
           </div>
         {/each}
       </div>

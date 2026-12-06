@@ -13,6 +13,7 @@
     StreamRow,
     TokenType,
   } from './types';
+  import { t } from './i18n.svelte';
 
   interface Props {
     stream: StreamRow | null;
@@ -75,12 +76,12 @@
 
   // Статус онлайну для кожного учасника — оновлюється раз на 30 секунд.
   type ParticipantState = 'checking' | 'online' | 'offline' | 'unknown';
-  const STATE_LABEL: Record<ParticipantState, string> = {
-    checking: 'перевіряємо…',
-    online: 'в ефірі',
-    offline: 'не в ефірі',
-    unknown: 'неможливо перевірити',
-  };
+  const STATE_LABEL = $derived<Record<ParticipantState, string>>({
+    checking: t('перевіряємо…'),
+    online: t('в ефірі'),
+    offline: t('не в ефірі'),
+    unknown: t('неможливо перевірити'),
+  });
   let participantStates = $state<Record<string, ParticipantState>>({});
   let statusChecked = $state(false);
   let statusLoading = $state(false);
@@ -162,7 +163,7 @@
       customUrl = await navigator.clipboard.readText();
       error = '';
     } catch {
-      error = 'Не вдалося прочитати буфер обміну. Вставте посилання вручну.';
+      error = t('Не вдалося прочитати буфер обміну. Вставте посилання вручну.');
     }
   }
 
@@ -201,11 +202,11 @@
 
   async function submit() {
     if (!startsAt) {
-      error = 'Вкажіть дату і час стриму.';
+      error = t('Вкажіть дату і час стриму.');
       return;
     }
     if (customUrl.trim() && !isHttpUrl(customUrl)) {
-      error = 'Посилання має починатися з http:// або https://.';
+      error = t('Посилання має починатися з http:// або https://.');
       return;
     }
     const participantLines = participantUrls
@@ -213,14 +214,14 @@
       .map((line) => line.trim())
       .filter(Boolean);
     if (participantLines.some((line) => !isHttpUrl(line))) {
-      error = 'Кожне посилання учасника має починатися з http:// або https://.';
+      error = t('Кожне посилання учасника має починатися з http:// або https://.');
       return;
     }
     const valid = rewards.filter((reward) =>
       reward.kind === 'tokens' ? Number(reward.amount) > 0 : Boolean(reward.name.trim()),
     );
     if (valid.some((reward) => reward.kind === 'tokens' && !reward.token_type_id)) {
-      error = 'Спочатку додайте тип жетона у налаштуваннях.';
+      error = t('Спочатку додайте тип жетона у налаштуваннях.');
       return;
     }
     error = '';
@@ -260,31 +261,31 @@
 </script>
 
 <Drawer
-  title={stream ? 'Редагувати стрим' : 'Новий стрим'}
-  subtitle="Жетони та нагороди за перегляд"
+  title={stream ? t('Редагувати стрим') : t('Новий стрим')}
+  subtitle={t('Жетони та нагороди за перегляд')}
   onclose={oncancel}
 >
   <div class="form-grid">
     <div class="field">
-      <label for="stream-start">Дата і час початку</label>
+      <label for="stream-start">{t('Дата і час початку')}</label>
       <input id="stream-start" class="input" type="datetime-local" bind:value={startsAt} />
     </div>
     <div class="field">
-      <label for="stream-end">Дата і час кінця</label>
+      <label for="stream-end">{t('Дата і час кінця')}</label>
       <input id="stream-end" class="input" type="datetime-local" bind:value={endsAt} />
     </div>
 
     <div class="field span-2">
-      <label for="stream-url">Власне посилання на стрим</label>
+      <label for="stream-url">{t('Власне посилання на стрим')}</label>
       <div class="row">
         <input
           id="stream-url"
           class="input inline"
           type="url"
           bind:value={customUrl}
-          placeholder="Залишайте порожнім, щоб використовувати глобальне"
+          placeholder={t('Залишайте порожнім, щоб використовувати глобальне')}
         />
-        <button class="icon-btn small" type="button" onclick={pasteUrl} use:tooltip={'Вставити з буфера'}>
+        <button class="icon-btn small" type="button" onclick={pasteUrl} use:tooltip={t('Вставити з буфера')}>
           <Icon name="paste" size={15} />
         </button>
       </div>
@@ -301,10 +302,10 @@
         }}
       >
         <Icon name="chevron" size={14} class={showParticipants ? 'chev-open' : ''} />
-        Учасники стриму {participantLines.length
+        {t('Учасники стриму')} {participantLines.length
           ? statusChecked
-            ? `· ${onlineCount} в ефірі`
-            : '· заповнено'
+            ? `· ${onlineCount} ${t('в ефірі')}`
+            : t('· заповнено')
           : ''}
       </button>
       {#if showParticipants}
@@ -313,10 +314,10 @@
           rows="3"
           bind:value={participantUrls}
           oninput={scheduleStatusCheck}
-          placeholder={'https://www.twitch.tv/перший\nhttps://www.twitch.tv/другий'}
-          aria-label="Посилання учасників, по одному в рядку"
+          placeholder={t('https://www.twitch.tv/перший\nhttps://www.twitch.tv/другий')}
+          aria-label={t('Посилання учасників, по одному в рядку')}
         ></textarea>
-        <p class="participants-hint">Одне посилання в рядку. Якщо заповнено — автовідкриття перевіряє тільки їх, у вказаному порядку.</p>
+        <p class="participants-hint">{t('Одне посилання в рядку. Якщо заповнено — автовідкриття перевіряє тільки їх, у вказаному порядку.')}</p>
         {#if participantLines.length}
           <div class="participant-status-list">
             {#each participantLines as url, index (index)}
@@ -334,14 +335,14 @@
             onclick={() => void checkStatus(true)}
           >
             <Icon name="refresh" size={13} />
-            Оновити статус
+            {t('Оновити статус')}
           </button>
         {/if}
       {/if}
     </div>
 
     <div class="field span-2">
-      <div id="stream-milestones-label" class="field-label">Нагороди та жетони за часом перегляду</div>
+      <div id="stream-milestones-label" class="field-label">{t('Нагороди та жетони за часом перегляду')}</div>
       <div class="editor-list" role="group" aria-labelledby="stream-milestones-label">
         {#each rewards as reward, index (reward.key)}
           <div class="milestone-row">
@@ -350,16 +351,16 @@
               type="number"
               min="1"
               bind:value={reward.watch_minutes}
-              aria-label="Хвилини перегляду"
+              aria-label={t('Хвилини перегляду')}
             />
             {#if reward.kind === 'tokens'}
               <div class="token-milestone-input">
                 <img src={tokenIcon(reward.token_type_id)} alt="" />
-                <select class="select" bind:value={reward.token_type_id} aria-label="Тип жетонів">
+                <select class="select" bind:value={reward.token_type_id} aria-label={t('Тип жетонів')}>
                   {#each tokenTypes as type (type.id)}
                     <option value={type.id}>{type.name}</option>
                   {:else}
-                    <option value={0}>Немає типів жетонів</option>
+                    <option value={0}>{t('Немає типів жетонів')}</option>
                   {/each}
                 </select>
                 <input
@@ -368,25 +369,25 @@
                   min="1"
                   max="999"
                   bind:value={reward.amount}
-                  aria-label="Кількість жетонів"
+                  aria-label={t('Кількість жетонів')}
                 />
               </div>
             {:else}
-              <input class="input" bind:value={reward.name} placeholder="Наприклад, камуфляж" aria-label="Нагорода" />
+              <input class="input" bind:value={reward.name} placeholder={t('Наприклад, камуфляж')} aria-label={t('Нагорода')} />
             {/if}
-            <button class="icon-btn small" type="button" onclick={() => removeReward(index)} use:tooltip={'Видалити'}>
+            <button class="icon-btn small" type="button" onclick={() => removeReward(index)} use:tooltip={t('Видалити')}>
               <Icon name="trash" size={14} />
             </button>
           </div>
         {:else}
-          <div class="empty">Нагород і жетонів поки немає.</div>
+          <div class="empty">{t('Нагород і жетонів поки немає.')}</div>
         {/each}
         <div class="row milestone-actions">
           <button class="btn ghost" type="button" onclick={addReward}>
-            <Icon name="plus" size={14} /> Додати нагороду
+            <Icon name="plus" size={14} /> {t('Додати нагороду')}
           </button>
           <button class="btn ghost" type="button" onclick={addTokens}>
-            <Icon name="plus" size={14} /> Додати жетони
+            <Icon name="plus" size={14} /> {t('Додати жетони')}
           </button>
         </div>
       </div>
@@ -403,10 +404,10 @@
   </div>
 
   {#snippet footer()}
-    <button class="btn ghost" type="button" onclick={oncancel}>Скасувати</button>
+    <button class="btn ghost" type="button" onclick={oncancel}>{t('Скасувати')}</button>
     <button class="btn primary" type="button" onclick={submit} disabled={saving}>
       <Icon name="save" size={15} />
-      Зберегти
+      {t('Зберегти')}
     </button>
   {/snippet}
 </Drawer>

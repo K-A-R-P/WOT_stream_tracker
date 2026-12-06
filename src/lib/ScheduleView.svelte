@@ -4,6 +4,7 @@
   import { DEFAULT_TOKEN_ICON, deleteStream, setWatched } from './db';
   import { formatDate, formatTime, parseLocal } from './format';
   import { isStreamClaimed } from './claimed';
+  import { i18n, t } from './i18n.svelte';
   import type { MilestoneEvent, StreamRow, TokenType } from './types';
 
   interface Props {
@@ -30,7 +31,7 @@
     onmessage,
   }: Props = $props();
 
-  const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+  const weekdays = $derived([t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб'), t('Нд')]);
 
   function dayKey(ms: number): string {
     const d = new Date(ms);
@@ -131,7 +132,7 @@
     while (cells.length % 7 !== 0) {
       cells.push({ key: `tail-${cells.length}`, day: null, streams: [], ongoing: [] });
     }
-    return { cells, label: first.toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' }) };
+    return { cells, label: first.toLocaleDateString(i18n.lang === 'en' ? 'en-US' : 'uk-UA', { month: 'long', year: 'numeric' }) };
   });
 
   const filtered = $derived(
@@ -163,16 +164,16 @@
     try {
       if (stream.watched) {
         await setWatched(stream.id, false, 'manual', 0);
-        onmessage('Позначку перегляду знято.');
+        onmessage(t('Позначку перегляду знято.'));
       } else {
         const raw = window.prompt(
-          'Скільки хвилин переглянуто?',
+          t('Скільки хвилин переглянуто?'),
           String(stream.watched_minutes || stream.watch_minutes),
         );
         if (raw === null) return;
         const minutes = Math.max(0, Number(raw) || 0);
         await setWatched(stream.id, true, 'manual', minutes);
-        onmessage(`Стрим позначено як переглянутий: ${minutes} хв.`);
+        onmessage(`${t('Стрим позначено як переглянутий')}: ${minutes} ${t('хв')}.`);
       }
       await onchanged();
     } catch (err) {
@@ -192,7 +193,7 @@
     try {
       await deleteStream(stream.id);
       await onchanged();
-      onmessage('Стрим видалено.');
+      onmessage(t('Стрим видалено.'));
     } catch (err) {
       onmessage(err instanceof Error ? err.message : String(err), 'error');
     }
@@ -205,7 +206,7 @@
     <div class="srow-when">
       <b>
         <span class="row-date">{formatDate(stream.starts_at)}</span>
-        {#if stream.ends_at}<span class="badge row-hours">{streamHours(stream)} год</span>{/if}
+        {#if stream.ends_at}<span class="badge row-hours">{streamHours(stream)} {t('год')}</span>{/if}
       </b>
       <span>{formatTime(stream.starts_at)}</span>
     </div>
@@ -213,7 +214,7 @@
     <div class="srow-info">
       <div class="badges">
         {#each tokenMilestones(stream) as milestone, i (milestone.id)}
-          <span class={`badge ${i === 0 ? 'badge-time' : 'badge-mile-time'}`}>{milestone.watch_minutes} ХВ</span>
+          <span class={`badge ${i === 0 ? 'badge-time' : 'badge-mile-time'}`}>{milestone.watch_minutes} {t('ХВ')}</span>
           <span class="badge badge-token">
             <img src={tokenSrc(milestone.token_type_id ?? 0)} alt="" />
             {milestone.amount}
@@ -222,7 +223,7 @@
       </div>
       {#if rewardMilestones(stream).length}
         <div class="srow-extra">
-          <span class="badge badge-extra">{rewardMilestones(stream)[0].watch_minutes} ХВ</span>
+          <span class="badge badge-extra">{rewardMilestones(stream)[0].watch_minutes} {t('ХВ')}</span>
           <span class="extra-text">{rewardMilestones(stream).map((r) => r.name).join(' · ')}</span>
         </div>
       {/if}
@@ -231,15 +232,15 @@
 
     <div class="srow-state">
       {#if live}
-        <span class="pill live">В ефірі</span>
+        <span class="pill live">{t('В ефірі')}</span>
       {:else if isFullyClaimed(stream)}
-        <span class="pill ok"><Icon name="check" size={11} /> Переглянуто</span>
+        <span class="pill ok"><Icon name="check" size={11} /> {t('Переглянуто')}</span>
       {:else if isPast(stream) && (stream.watched_minutes ?? 0) > 0}
-        <span class="pill warn">Частково</span>
+        <span class="pill warn">{t('Частково')}</span>
       {:else if isPast(stream)}
-        <span class="pill warn">Не відмічено</span>
+        <span class="pill warn">{t('Не відмічено')}</span>
       {:else}
-        <span class="pill wait">Очікує</span>
+        <span class="pill wait">{t('Очікує')}</span>
       {/if}
     </div>
 
@@ -248,23 +249,23 @@
         <button
           class="ibtn"
           type="button"
-          use:tooltip={stream.watched ? 'Зняти позначку' : 'Позначити переглянутим'}
+          use:tooltip={stream.watched ? t('Зняти позначку') : t('Позначити переглянутим')}
           onclick={() => void toggleWatched(stream)}
         >
           <Icon name={stream.watched ? 'refresh' : 'check'} size={14} />
         </button>
       {/if}
-      <button class="ibtn" type="button" use:tooltip={'Редагувати'} onclick={() => onedit(stream)}>
+      <button class="ibtn" type="button" use:tooltip={t('Редагувати')} onclick={() => onedit(stream)}>
         <Icon name="pencil" size={14} />
       </button>
       <button
         class="ibtn"
         class:armed={confirmId === stream.id}
         type="button"
-        use:tooltip={'Видалити'}
+        use:tooltip={t('Видалити')}
         onclick={() => void removeStream(stream)}
       >
-        {#if confirmId === stream.id}Точно?{:else}<Icon name="trash" size={14} />{/if}
+        {#if confirmId === stream.id}{t('Точно?')}{:else}<Icon name="trash" size={14} />{/if}
       </button>
     </div>
   </article>
@@ -272,27 +273,27 @@
 
 <div class="view-head">
   <div>
-    <h2 class="display">Розклад</h2>
-    <p class="meta">Календар і повний список стримів</p>
+    <h2 class="display">{t('Розклад')}</h2>
+    <p class="meta">{t('Календар і повний список стримів')}</p>
   </div>
-  <button class="cta sm" type="button" onclick={onadd}><span>+ Додати стрим</span></button>
+  <button class="cta sm" type="button" onclick={onadd}><span>{t('+ Додати стрим')}</span></button>
 </div>
 
 <div class="sched">
   <aside class="panel cal">
     <div class="cal-head">
-      <button class="cal-nav" type="button" use:tooltip={'Попередній місяць'} onclick={() => (monthIndex -= 1)}>
+      <button class="cal-nav" type="button" use:tooltip={t('Попередній місяць')} onclick={() => (monthIndex -= 1)}>
         <span class="rotate-left"><Icon name="chevron" size={14} /></span>
       </button>
       <div class="cal-title display">{cal.label}</div>
-      <button class="cal-nav" type="button" use:tooltip={'Наступний місяць'} onclick={() => (monthIndex += 1)}>
+      <button class="cal-nav" type="button" use:tooltip={t('Наступний місяць')} onclick={() => (monthIndex += 1)}>
         <Icon name="chevron" size={14} />
       </button>
     </div>
 
     <div class="cal-grid">
       {#each weekdays as weekday}
-        <div class="cal-wd">{weekday}</div>
+        <div class="cal-wd">{t(weekday)}</div>
       {/each}
       {#each cal.cells as cell (cell.key)}
         {#if cell.day === null}
@@ -308,9 +309,9 @@
             type="button"
             disabled={cell.streams.length === 0}
             use:tooltip={cell.streams.length
-              ? `Початок: ${cell.streams.map((s) => formatTime(s.starts_at)).join(', ')}`
+              ? `${t('Початок:')} ${cell.streams.map((s) => formatTime(s.starts_at)).join(', ')}`
               : cell.ongoing.length
-                ? 'Триває стрим з попереднього дня'
+                ? t('Триває стрим з попереднього дня')
                 : ''}
             onclick={() => pickDay(cell.key)}
           >
@@ -329,27 +330,27 @@
     </div>
 
     <div class="cal-foot">
-      <button class="link-btn" type="button" onclick={jumpToday}>Сьогодні</button>
-      <span class="cal-legend"><i style="background:#e8b84b"></i> старт <i style="background:#9a63ff"></i> триває <i style="background:#4ec9a3"></i> готово</span>
+      <button class="link-btn" type="button" onclick={jumpToday}>{t('Сьогодні')}</button>
+      <span class="cal-legend"><i style="background:#e8b84b"></i> {t('старт')} <i style="background:#9a63ff"></i> {t('триває')} <i style="background:#4ec9a3"></i> {t('готово')}</span>
     </div>
   </aside>
 
   <section class="panel list-panel">
     <div class="list-head">
       <div class="title" style="margin: 0">
-        <span class="name">{selectedDate ? `Стрими · ${formatDate(selectedDate)}` : 'Усі стрими'}</span>
+        <span class="name">{selectedDate ? `${t('Стрими')} · ${formatDate(selectedDate)}` : t('Усі стрими')}</span>
         <span class="count">{total}</span>
       </div>
       {#if selectedDate}
         <button class="chip-x" type="button" onclick={() => (selectedDate = null)}>
-          Скинути дату <Icon name="close" size={11} />
+          {t('Скинути дату')} <Icon name="close" size={11} />
         </button>
       {/if}
     </div>
 
     <div class="list-scroll scroll">
       {#if upcoming.length}
-        <div class="group-cap">Найближчі</div>
+        <div class="group-cap">{t('Найближчі')}</div>
         <div class="srows">
           {#each upcoming as stream (stream.id)}
             {@render row(stream)}
@@ -358,7 +359,7 @@
       {/if}
 
       {#if past.length}
-        <div class="group-cap">Минулі</div>
+        <div class="group-cap">{t('Минулі')}</div>
         <div class="srows">
           {#each past as stream (stream.id)}
             {@render row(stream)}
@@ -369,18 +370,18 @@
       {#if !total}
         <div class="empty" style="padding: 40px 0">
           {#if selectedDate}
-            На цю дату стримів немає.
+            {t('На цю дату стримів немає.')}
           {:else if hidePast && streams.length}
-            Майбутніх стримів немає. Минулі приховано в налаштуваннях.
+            {t('Майбутніх стримів немає. Минулі приховано в налаштуваннях.')}
           {:else}
-            Розклад порожній — додайте перший стрим.
+            {t('Розклад порожній — додайте перший стрим.')}
           {/if}
         </div>
       {/if}
     </div>
 
     {#if hidePast}
-      <div class="list-foot">Минулі приховано · клік по даті в календарі покаже їх · змінюється в налаштуваннях</div>
+      <div class="list-foot">{t('Минулі приховано · клік по даті в календарі покаже їх · змінюється в налаштуваннях')}</div>
     {/if}
   </section>
 </div>

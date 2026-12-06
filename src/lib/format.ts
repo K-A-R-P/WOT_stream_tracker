@@ -1,3 +1,5 @@
+import { i18n, pluralTokens as pluralTokensI18n, t } from './i18n.svelte';
+
 export const DROPS_URL = 'https://www.twitch.tv/drops/inventory';
 export const DEFAULT_STREAM_URL = 'https://www.twitch.tv/worldoftanks';
 
@@ -9,7 +11,7 @@ export function parseLocal(value: string): number {
 export function formatDate(value: string): string {
   const time = parseLocal(value);
   if (Number.isNaN(time)) return value;
-  return new Date(time).toLocaleDateString('uk-UA', {
+  return new Date(time).toLocaleDateString(i18n.lang === 'en' ? 'en-GB' : 'uk-UA', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -19,29 +21,25 @@ export function formatDate(value: string): string {
 export function formatTime(value: string): string {
   const time = parseLocal(value);
   if (Number.isNaN(time)) return '';
-  return new Date(time).toLocaleTimeString('uk-UA', {
+  return new Date(time).toLocaleTimeString(i18n.lang === 'en' ? 'en-GB' : 'uk-UA', {
     hour: '2-digit',
     minute: '2-digit',
   });
 }
 
 export function formatCountdown(ms: number): string {
-  if (ms <= 0) return 'триває зараз';
+  if (ms <= 0) return t('триває зараз');
   const totalMinutes = Math.floor(ms / 60000);
   const days = Math.floor(totalMinutes / 1440);
   const hours = Math.floor((totalMinutes % 1440) / 60);
   const minutes = totalMinutes % 60;
-  if (days > 0) return `${days} д ${hours} год ${minutes} хв`;
-  if (hours > 0) return `${hours} год ${minutes} хв`;
-  return `${minutes} хв`;
+  if (days > 0) return `${days} ${t('д')} ${hours} ${t('год')} ${minutes} ${t('хв')}`;
+  if (hours > 0) return `${hours} ${t('год')} ${minutes} ${t('хв')}`;
+  return `${minutes} ${t('хв')}`;
 }
 
 export function pluralTokens(count: number): string {
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (mod10 === 1 && mod100 !== 11) return 'жетон';
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'жетони';
-  return 'жетонів';
+  return pluralTokensI18n(count);
 }
 
 export function localInputNow(): string {

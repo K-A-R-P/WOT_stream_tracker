@@ -5,6 +5,7 @@
   import { api } from './api';
   import { setSetting } from './db';
   import type { Settings, Snapshot } from './types';
+  import { t } from './i18n.svelte';
 
   interface Props {
     snapshot: Snapshot;
@@ -14,13 +15,13 @@
   let { snapshot, onchanged }: Props = $props();
 
   type Tab = 'general' | 'links' | 'tokens' | 'exchange' | 'sounds';
-  const tabs: Array<{ id: Tab; label: string }> = [
-    { id: 'general', label: 'Поведінка' },
-    { id: 'links', label: 'Посилання' },
-    { id: 'tokens', label: 'Типи жетонів' },
-    { id: 'exchange', label: 'Обмін' },
-    { id: 'sounds', label: 'Звуки' },
-  ];
+  const tabs = $derived<Array<{ id: Tab; label: string }>>([
+    { id: 'general', label: t('Поведінка') },
+    { id: 'links', label: t('Посилання') },
+    { id: 'tokens', label: t('Типи жетонів') },
+    { id: 'exchange', label: t('Обмін') },
+    { id: 'sounds', label: t('Звуки') },
+  ]);
 
   let tab = $state<Tab>('general');
   // svelte-ignore state_referenced_locally
@@ -52,7 +53,7 @@
       await setSetting('drops_url', dropsUrl.trim() || snapshot.settings.drops_url);
       await setSetting('referral_url', referralUrl.trim() || snapshot.settings.referral_url);
       await onchanged();
-      message = 'Посилання збережено.';
+      message = t('Посилання збережено.');
     } catch (err) {
       message = err instanceof Error ? err.message : String(err);
     } finally {
@@ -88,8 +89,8 @@
 
 <div class="view-head">
   <div>
-    <h2 class="display">Налаштування</h2>
-    <p class="meta">Усі дані зберігаються в одній базі SQLite</p>
+    <h2 class="display">{t('Налаштування')}</h2>
+    <p class="meta">{t('Усі дані зберігаються в одній базі SQLite')}</p>
   </div>
 </div>
 
@@ -111,50 +112,50 @@
 
   <section class="panel set-body scroll">
     {#if tab === 'general'}
-      <h3 class="set-title">Поведінка</h3>
-      {@render sw('minimize_to_tray', 'Згортати в трей при закритті', 'Вихід лише з меню трея')}
-      {@render sw('autostart', 'Запускати з Windows', 'Автоматично при вході в систему')}
-      {@render sw('auto_open_stream', 'Відкривати стрим автоматично', 'У момент початку стриму')}
-      {@render sw('auto_mark_watched', 'Позначати переглянутим автоматично', 'Коли мине час перегляду стриму')}
-      {@render sw('hide_past_streams', 'Приховувати минулі стрими', 'У списку та календарі розкладу')}
-      {@render sw('animations', 'Анімації та ефекти', 'Живий фон, кільце, переходи між екранами, 3D-картки')}
+      <h3 class="set-title">{t('Поведінка')}</h3>
+      {@render sw('minimize_to_tray', t('Згортати в трей при закритті'), t('Вихід лише з меню трея'))}
+      {@render sw('autostart', t('Запускати з Windows'), t('Автоматично при вході в систему'))}
+      {@render sw('auto_open_stream', t('Відкривати стрим автоматично'), t('У момент початку стриму'))}
+      {@render sw('auto_mark_watched', t('Позначати переглянутим автоматично'), t('Коли мине час перегляду стриму'))}
+      {@render sw('hide_past_streams', t('Приховувати минулі стрими'), t('У списку та календарі розкладу'))}
+      {@render sw('animations', t('Анімації та ефекти'), t('Живий фон, кільце, переходи між екранами, 3D-картки'))}
     {:else if tab === 'links'}
-      <h3 class="set-title">Посилання</h3>
+      <h3 class="set-title">{t('Посилання')}</h3>
       <div class="form-grid">
         <div class="field span-2">
-          <label for="settings-stream-url">Глобальне посилання на стрим</label>
+          <label for="settings-stream-url">{t('Глобальне посилання на стрим')}</label>
           <input id="settings-stream-url" class="input" bind:value={streamUrl} />
         </div>
         <div class="field">
-          <label for="settings-drops-url">Посилання на Drops</label>
+          <label for="settings-drops-url">{t('Посилання на Drops')}</label>
           <input id="settings-drops-url" class="input" bind:value={dropsUrl} />
         </div>
         <div class="field">
-          <label for="settings-referral-url">Реферальне посилання</label>
+          <label for="settings-referral-url">{t('Реферальне посилання')}</label>
           <input id="settings-referral-url" class="input" bind:value={referralUrl} />
         </div>
       </div>
       <div class="row" style="margin-top: 16px">
         <button class="btn primary" type="button" onclick={saveUrls} disabled={busy}>
           <Icon name="save" size={15} />
-          Зберегти
+          {t('Зберегти')}
         </button>
       </div>
     {:else if tab === 'tokens'}
-      <h3 class="set-title">Типи жетонів</h3>
+      <h3 class="set-title">{t('Типи жетонів')}</h3>
       <TokenTypesEditor types={snapshot.tokenTypes} onchange={onchanged} />
     {:else if tab === 'exchange'}
       <ExchangeView {snapshot} onchanged={onchanged} />
     {:else if tab === 'sounds'}
-      <h3 class="set-title">Звуки</h3>
-      {@render sw('play_event_sounds', 'Звуки подій', 'Початок і завершення стриму')}
-      {@render sw('play_hover_sound', 'Звук при наведенні', 'М’який відгук на кнопки')}
+      <h3 class="set-title">{t('Звуки')}</h3>
+      {@render sw('play_event_sounds', t('Звуки подій'), t('Початок і завершення стриму'))}
+      {@render sw('play_hover_sound', t('Звук при наведенні'), t('М’який відгук на кнопки'))}
       <p class="hint" style="text-align: left; margin: 14px 0">
-        Файли start.wav, finish.wav та hover.wav лежать у папці даних застосунку. Замініть будь-який із них власним WAV-файлом.
+        {t('Файли start.wav, finish.wav та hover.wav лежать у папці даних застосунку. Замініть будь-який із них власним WAV-файлом.')}
       </p>
       <button class="btn ghost" type="button" onclick={openSounds}>
         <Icon name="folder" size={15} />
-        Відкрити папку
+        {t('Відкрити папку')}
       </button>
     {/if}
 

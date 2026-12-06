@@ -8,6 +8,7 @@ import {
 } from './db';
 import { parseLocal } from './format';
 import type { Snapshot, StreamInput, StreamReward, StreamRow, TokenType } from './types';
+import { t } from './i18n.svelte';
 
 export const PACK_FORMAT = 'wot-stream-pack';
 export const PACK_VERSION = 1;
@@ -219,16 +220,16 @@ export interface ParsedPack {
 }
 
 export function parsePack(text: string): ParsedPack {
-  if (text.length > LIMITS.fileChars) throw new Error('Файл занадто великий (макс. 5 МБ).');
+  if (text.length > LIMITS.fileChars) throw new Error(t('Файл занадто великий (макс. 5 МБ).'));
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new Error('Це не коректний JSON.');
+    throw new Error(t('Це не коректний JSON.'));
   }
   const root = asRecord(raw);
   if (!root || root.format !== PACK_FORMAT || root.version !== PACK_VERSION) {
-    throw new Error('Невідомий формат або версія пакета.');
+    throw new Error(t('Невідомий формат або версія пакета.'));
   }
 
   const warnings: string[] = [];
@@ -237,21 +238,21 @@ export function parsePack(text: string): ParsedPack {
   const tokenTypes: PackTokenType[] = [];
   const seenTypes = new Set<string>();
   const rawTypes = Array.isArray(root.tokenTypes) ? root.tokenTypes : [];
-  if (rawTypes.length > LIMITS.tokenTypes) throw new Error('Занадто багато типів жетонів у файлі.');
+  if (rawTypes.length > LIMITS.tokenTypes) throw new Error(t('Занадто багато типів жетонів у файлі.'));
   for (const entry of rawTypes) {
     const row = asRecord(entry);
     const name = row && validText(row.name, LIMITS.nameChars) ? row.name.trim() : '';
     if (!row || !name) {
-      drop('тип жетона', 'некоректна назва');
+      drop(t('тип жетона'), t('некоректна назва'));
       continue;
     }
     const key = nameKey(name);
     if (seenTypes.has(key)) {
-      drop(`тип «${name}»`, 'дубль у файлі');
+      drop(`${t('тип')} «${name}»`, t('дубль у файлі'));
       continue;
     }
     if (!validIcon(row.icon)) {
-      drop(`тип «${name}»`, 'недозволена іконка');
+      drop(`${t('тип')} «${name}»`, t('недозволена іконка'));
       continue;
     }
     seenTypes.add(key);
@@ -264,17 +265,17 @@ export function parsePack(text: string): ParsedPack {
 
   const rewards: PackReward[] = [];
   const rawRewards = Array.isArray(root.rewards) ? root.rewards : [];
-  if (rawRewards.length > LIMITS.rewards) throw new Error('Занадто багато нагород у файлі.');
+  if (rawRewards.length > LIMITS.rewards) throw new Error(t('Занадто багато нагород у файлі.'));
   for (const entry of rawRewards) {
     const row = asRecord(entry);
     const name = row && validText(row.name, LIMITS.nameChars) ? row.name.trim() : '';
     const type = row && validText(row.tokenType, LIMITS.nameChars) ? row.tokenType.trim() : '';
     if (!row || !name || !seenTypes.has(nameKey(type))) {
-      drop(`нагорода «${name || 'без назви'}»`, 'некоректна назва або відсутній тип жетона');
+      drop(`${t('нагорода')} «${name || t('без назви')}»`, t('некоректна назва або відсутній тип жетона'));
       continue;
     }
     if (!validInt(row.cost, LIMITS.cost) || !validIcon(row.icon)) {
-      drop(`нагорода «${name}»`, 'некоректна вартість або іконка');
+      drop(`${t('нагорода')} «${name}»`, t('некоректна вартість або іконка'));
       continue;
     }
     const expiresAt = validNullableText(row.expiresAt, 40);
@@ -289,23 +290,23 @@ export function parsePack(text: string): ParsedPack {
 
   const streams: PackStream[] = [];
   const rawStreams = Array.isArray(root.streams) ? root.streams : [];
-  if (rawStreams.length > LIMITS.streams) throw new Error('Занадто багато стримів у файлі.');
+  if (rawStreams.length > LIMITS.streams) throw new Error(t('Занадто багато стримів у файлі.'));
   for (const entry of rawStreams) {
     const row = asRecord(entry);
     if (!row || typeof row.startsAt !== 'string' || !isoWithZone.test(row.startsAt)) {
-      drop('стрим', 'некоректний час початку');
+      drop(t('стрим'), t('некоректний час початку'));
       continue;
     }
     const startLocal = isoToLocal(row.startsAt);
     if (!startLocal) {
-      drop('стрим', 'не вдалося перевести час початку');
+      drop(t('стрим'), t('не вдалося перевести час початку'));
       continue;
     }
     const endsAt = typeof row.endsAt === 'string' && isoWithZone.test(row.endsAt) ? row.endsAt : null;
     const endLocal = endsAt ? isoToLocal(endsAt) : null;
     const rawMilestones = Array.isArray(row.milestones) ? row.milestones : [];
     if (rawMilestones.length > LIMITS.milestones) {
-      drop('стрим', 'занадто багато віх');
+      drop(t('стрим'), t('занадто багато віх'));
       continue;
     }
     const milestones: PackMilestone[] = [];
@@ -314,12 +315,12 @@ export function parsePack(text: string): ParsedPack {
       const kind = mile?.kind === 'tokens' ? 'tokens' : mile?.kind === 'reward' ? 'reward' : null;
       const name = mile && validText(mile.name, LIMITS.nameChars) ? mile.name.trim() : '';
       if (!mile || !kind || !name || !validInt(mile.watchMinutes, LIMITS.minutes) || !validIcon(mile.icon)) {
-        drop('віха стриму', 'некоректні поля');
+        drop(t('віха стриму'), t('некоректні поля'));
         continue;
       }
       const tokenType = validText(mile.tokenType, LIMITS.nameChars) ? mile.tokenType.trim() : null;
       if (kind === 'tokens' && (!tokenType || !seenTypes.has(nameKey(tokenType)))) {
-        drop(`віха «${name}»`, 'відсутній тип жетона');
+        drop(`${t('віха')} «${name}»`, t('відсутній тип жетона'));
         continue;
       }
       milestones.push({

@@ -3,6 +3,7 @@
   import { tooltip } from './tooltip';
   import { DEFAULT_REWARD_ICON, DEFAULT_TOKEN_ICON, deleteReward, saveReward } from './db';
   import type { RewardRow, TokenType } from './types';
+  import { t } from './i18n.svelte';
 
   interface Props {
     rewards: RewardRow[];
@@ -42,7 +43,7 @@
     draft.push({
       key: nextKey++,
       token_type_id: types[0]?.id ?? 0,
-      name: 'Нова нагорода',
+      name: t('Нова нагорода'),
       cost: 10,
       icon: DEFAULT_REWARD_ICON,
       expires_at: '',
@@ -51,7 +52,7 @@
 
   async function remove(index: number) {
     const item = draft[index];
-    if (item.id && !window.confirm(`Видалити нагороду «${item.name}»?`)) return;
+    if (item.id && !window.confirm(`${t('Видалити нагороду')} «${item.name}»?`)) return;
     try {
       if (item.id) await deleteReward(item.id);
       draft.splice(index, 1);
@@ -66,14 +67,14 @@
     const file = input.files?.[0];
     if (!file) return;
     if (file.type !== 'image/png') {
-      error = 'Для іконки нагороди потрібен PNG-файл.';
+      error = t('Для іконки нагороди потрібен PNG-файл.');
       return;
     }
     try {
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error ?? new Error('Не вдалося прочитати файл'));
+        reader.onerror = () => reject(reader.error ?? new Error(t('Не вдалося прочитати файл')));
         reader.readAsDataURL(file);
       });
       draft[index].icon = dataUrl;
@@ -85,11 +86,11 @@
 
   async function save() {
     if (!types.length) {
-      error = 'Спочатку додайте хоча б один тип жетона.';
+      error = t('Спочатку додайте хоча б один тип жетона.');
       return;
     }
     if (!draft.every((item) => item.name.trim() && Number(item.cost) > 0)) {
-      error = 'Нагорода має мати назву та вартість більше нуля.';
+      error = t('Нагорода має мати назву та вартість більше нуля.');
       return;
     }
     error = '';
@@ -118,7 +119,7 @@
 
 <div class="form-grid single">
   <p class="hint" style="text-align: left; margin: 0">
-    Іконка нагороди — PNG-зображення. Можна завантажити власний файл.
+    {t('Іконка нагороди — PNG-зображення. Можна завантажити власний файл.')}
   </p>
 
   <div class="editor-list">
@@ -127,8 +128,8 @@
         <div class="reward-icon-box">
           <img src={item.icon || DEFAULT_TOKEN_ICON} alt="" />
         </div>
-        <input class="input" bind:value={item.name} aria-label="Назва нагороди" />
-        <select class="select" bind:value={item.token_type_id} aria-label="Тип жетонів">
+        <input class="input" bind:value={item.name} aria-label={t('Назва нагороди')} />
+        <select class="select" bind:value={item.token_type_id} aria-label={t('Тип жетонів')}>
           {#each types as type (type.id)}
             <option value={type.id}>{type.name}</option>
           {/each}
@@ -138,26 +139,26 @@
           type="number"
           min="1"
           bind:value={item.cost}
-          aria-label="Вартість"
+          aria-label={t('Вартість')}
         />
         <input
           class="input"
           type="datetime-local"
           bind:value={item.expires_at}
-          aria-label="Кінець дії нагороди"
-          use:tooltip={'Після цього часу нагорода зникне'}
+          aria-label={t('Кінець дії нагороди')}
+          use:tooltip={t('Після цього часу нагорода зникне')}
         />
-        <label class="btn ghost upload-btn" use:tooltip={'Завантажити PNG нагороди'}>
+        <label class="btn ghost upload-btn" use:tooltip={t('Завантажити PNG нагороди')}>
           <Icon name="plus" size={13} />
           PNG
           <input type="file" accept="image/png" onchange={(event) => uploadIcon(index, event)} />
         </label>
-        <button class="icon-btn small" type="button" onclick={() => remove(index)} use:tooltip={'Видалити'}>
+        <button class="icon-btn small" type="button" onclick={() => remove(index)} use:tooltip={t('Видалити')}>
           <Icon name="trash" size={14} />
         </button>
       </div>
     {:else}
-      <div class="empty">Нагород поки немає.</div>
+      <div class="empty">{t('Нагород поки немає.')}</div>
     {/each}
   </div>
 
@@ -171,11 +172,11 @@
   <div class="row">
     <button class="btn ghost" type="button" onclick={add}>
       <Icon name="plus" size={15} />
-      Додати нагороду
+      {t('Додати нагороду')}
     </button>
     <button class="btn primary" type="button" onclick={save} disabled={saving}>
       <Icon name="save" size={15} />
-      Зберегти
+      {t('Зберегти')}
     </button>
   </div>
 </div>

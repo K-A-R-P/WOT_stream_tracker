@@ -3,6 +3,7 @@
   import { fade, fly } from 'svelte/transition';
   import Icon from './Icon.svelte';
   import { tooltip } from './tooltip';
+  import { t } from './i18n.svelte';
 
   interface Props {
     title: string;
@@ -39,10 +40,10 @@
 >
   <div class="drawer-head">
     <div>
-      <div class="drawer-kicker">{subtitle || 'Редагування'}</div>
+      <div class="drawer-kicker">{subtitle || t('Редагування')}</div>
       <h2 class="drawer-title display">{title}</h2>
     </div>
-    <button class="ibtn" type="button" onclick={onclose} use:tooltip={'Закрити (Esc)'}>
+    <button class="ibtn" type="button" onclick={onclose} use:tooltip={t('Закрити (Esc)')}>
       <Icon name="close" size={15} />
     </button>
   </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tooltip } from './tooltip';
+  import { t } from './i18n.svelte';
 
   interface Props {
     src: string;
@@ -8,7 +9,7 @@
     color?: string;
   }
 
-  let { src, amount, label = 'Жетон', color = 'var(--gold)' }: Props = $props();
+  let { src, amount, label = t('Жетон'), color = 'var(--gold)' }: Props = $props();
 </script>
 
 <span class="chip" use:tooltip={label}>

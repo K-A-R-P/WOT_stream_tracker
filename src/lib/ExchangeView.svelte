@@ -3,6 +3,7 @@
   import { applyImport, buildPack, buildPlan, parsePack } from './pack';
   import type { ImportPlan, Pack } from './pack';
   import type { Snapshot } from './types';
+  import { t } from './i18n.svelte';
 
   interface Props {
     snapshot: Snapshot;
@@ -41,7 +42,7 @@
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      message = `Експортовано: ${pack.tokenTypes.length} типів жетонів, ${pack.rewards.length} нагород, ${pack.streams.length} стримів. Прогрес не включено.`;
+      message = `${t('Експортовано')}: ${pack.tokenTypes.length} ${t('типів жетонів')}, ${pack.rewards.length} ${t('нагород')}, ${pack.streams.length} ${t('стримів')}. ${t('Прогрес не включено.')}`;
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     }
@@ -82,7 +83,7 @@
       await applyImport(plan);
       await onchanged();
       const c = plan.counts;
-      message = `Імпортовано: ${c.tokenTypesNew} нових типів, ${c.rewardsNew} нагород, ${c.streamsNew} стримів${c.streamsUpdated ? `, оновлено ${c.streamsUpdated}` : ''}.`;
+      message = `${t('Імпортовано')}: ${c.tokenTypesNew} ${t('нових')} ${t('типів')}, ${c.rewardsNew} ${t('нагород')}, ${c.streamsNew} ${t('стримів')}${c.streamsUpdated ? `, ${t('оновлено')} ${c.streamsUpdated}` : ''}.`;
       plan = null;
       rawPack = null;
       fileName = '';
@@ -97,43 +98,43 @@
 
 <div class="exchange-grid">
   <section class="exchange-card">
-    <h3 class="set-title">Експорт</h3>
-    <p class="hint">Пакет містить тільки налаштування. Прогрес перегляду та події не експортуються.</p>
+    <h3 class="set-title">{t('Експорт')}</h3>
+    <p class="hint">{t('Пакет містить тільки налаштування. Прогрес перегляду та події не експортуються.')}</p>
     <label class="check-row">
       <input type="checkbox" bind:checked={exportTokens} />
-      <span>Типи жетонів</span>
+      <span>{t('Типи жетонів')}</span>
     </label>
     <label class="check-row">
       <input type="checkbox" bind:checked={exportRewards} />
-      <span>Нагороди</span>
+      <span>{t('Нагороди')}</span>
     </label>
     <label class="check-row">
       <input type="checkbox" bind:checked={exportStreams} />
-      <span>Майбутні та поточні стріми</span>
+      <span>{t('Майбутні та поточні стріми')}</span>
     </label>
-    <p class="hint">Якщо вибрано нагороди або стріми, їхні типи жетонів додаються в пакет автоматично.</p>
+    <p class="hint">{t('Якщо вибрано нагороди або стріми, їхні типи жетонів додаються в пакет автоматично.')}</p>
     <button class="btn primary" type="button" onclick={download} disabled={!exportTokens && !exportRewards && !exportStreams}>
       <Icon name="save" size={15} />
-      Експортувати JSON
+      {t('Експортувати JSON')}
     </button>
   </section>
 
   <section class="exchange-card">
-    <h3 class="set-title">Імпорт</h3>
-    <p class="hint">Виберіть пакет .json від іншого користувача.</p>
+    <h3 class="set-title">{t('Імпорт')}</h3>
+    <p class="hint">{t('Виберіть пакет .json від іншого користувача.')}</p>
     <label class="btn ghost file-btn">
       <Icon name="folder" size={15} />
-      Вибрати файл
+      {t('Вибрати файл')}
       <input type="file" accept="application/json,.json" onchange={chooseFile} />
     </label>
     {#if fileName}<div class="exchange-file">{fileName}</div>{/if}
 
     {#if plan}
       <div class="exchange-preview">
-        <b>Знайдено:</b>
-        {plan.counts.tokenTypes} типів жетонів ({plan.counts.tokenTypesNew} нових),
-        {plan.counts.rewards} нагород ({plan.counts.rewardsNew} нових),
-        {plan.counts.streams} стримів ({plan.counts.streamsNew} нових, {plan.counts.streamsSkipped} вже є{plan.counts.streamsUpdated ? `, ${plan.counts.streamsUpdated} оновлено` : ''}).
+        <b>{t('Знайдено:')}</b>
+        {plan.counts.tokenTypes} {t('типів жетонів')} ({plan.counts.tokenTypesNew} {t('нових')}),
+        {plan.counts.rewards} {t('нагород')} ({plan.counts.rewardsNew} {t('нових')}),
+        {plan.counts.streams} {t('стримів')} ({plan.counts.streamsNew} {t('нових')}, {plan.counts.streamsSkipped} {t('вже є')}{plan.counts.streamsUpdated ? `, ${plan.counts.streamsUpdated} ${t('оновлено')}` : ''}).
       </div>
       {#if warnings.length}
         <div class="exchange-warnings">
@@ -144,11 +145,11 @@
       {/if}
       <label class="check-row">
         <input type="checkbox" bind:checked={updateExisting} onchange={rebuild} />
-        <span>Оновлювати існуючі стріми</span>
+        <span>{t('Оновлювати існуючі стріми')}</span>
       </label>
       <button class="btn primary" type="button" onclick={() => void runImport()} disabled={busy}>
         <Icon name="check" size={15} />
-        {busy ? 'Імпортую…' : 'Імпортувати'}
+        {busy ? t('Імпортую…') : t('Імпортувати')}
       </button>
     {/if}
   </section>

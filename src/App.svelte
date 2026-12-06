@@ -21,12 +21,15 @@
     recordMilestoneEvent,
     recoverViewingSessions,
     saveStream,
+    setSetting,
     setWatched,
     startViewingSession,
     stopViewingSession,
     tickViewingSession,
   } from './lib/db';
-  import { formatCountdown, formatDate, formatTime, parseLocal, pluralTokens } from './lib/format';
+  import { formatCountdown, formatDate, formatTime, parseLocal } from './lib/format';
+  import { i18n, pluralTokens, t } from './lib/i18n.svelte';
+  import type { Lang } from './lib/i18n.svelte';
   import { isStreamClaimed } from './lib/claimed';
   import { tilt } from './lib/tilt';
   import { tooltip } from './lib/tooltip';
@@ -45,17 +48,18 @@
   let error = $state('');
   let now = $state(Date.now());
   type View = 'home' | 'schedule' | 'rewards' | 'settings';
-  const NAV: Array<{ id: View; label: string }> = [
-    { id: 'home', label: 'Головна' },
-    { id: 'schedule', label: 'Розклад' },
-    { id: 'rewards', label: 'Нагороди' },
-    { id: 'settings', label: 'Налаштування' },
-  ];
+  const NAV: Array<{ id: View; label: string }> = $derived([
+    { id: 'home', label: t('Головна') },
+    { id: 'schedule', label: t('Розклад') },
+    { id: 'rewards', label: t('Нагороди') },
+    { id: 'settings', label: t('Налаштування') },
+  ]);
   const DROPS_DIRECTORY_BASE = 'https://www.twitch.tv/directory/category/world-of-tanks';
   const DROPS_DIRECTORY_URL = `${DROPS_DIRECTORY_BASE}?tl=DropsEnabled`;
   let view = $state<View>('home');
   let showStreamForm = $state(false);
   let showThanks = $state(false);
+  let langHit = $state<Lang | null>(null);
   let editingStream = $state<StreamRow | null>(null);
   let toasts = $state<Toast[]>([]);
   let rewardStep = $state(0);
@@ -91,6 +95,9 @@
   let toastSeq = 0;
 
   const settings = $derived(snapshot?.settings ?? DEFAULT_SETTINGS);
+  $effect(() => {
+    i18n.lang = settings.language ?? 'ua';
+  });
   const streams = $derived(snapshot?.streams ?? []);
   const tokenTypes = $derived(snapshot?.tokenTypes ?? []);
   const tokenById = $derived(new Map(tokenTypes.map((type) => [type.id, type])));
@@ -149,8 +156,8 @@
   );
   const heroCountdownCaption = $derived(
     heroStream && liveStream && heroStream.id === liveStream.id
-      ? 'стрим уже триває'
-      : 'до початку стриму',
+      ? t('стрим уже триває')
+      : t('до початку стриму'),
   );
   const liveElapsedMin = $derived(liveStream ? effectiveMinutes(liveStream, now) : 0);
   const liveTarget = $derived.by(() => {
@@ -198,6 +205,19 @@
       view = next;
       await tick();
     });
+  }
+
+  async function setLanguage(lang: Lang) {
+    langHit = lang;
+    window.setTimeout(() => (langHit = null), 600);
+    if (settings.language === lang) return;
+    i18n.lang = lang;
+    try {
+      await setSetting('language', lang);
+      await reload();
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : String(err), 'error');
+    }
   }
 
   // Банер «нагорода доступна» + спалах кільця
@@ -255,13 +275,13 @@
   const rewardStepPx = $derived((filmWidth - 10) / 2 + 10);
   const heroLabel = $derived(
     heroStream && liveStream && heroStream.id === liveStream.id
-      ? 'Стрим триває'
+      ? t('Стрим триває')
       : futureStreams.length
-        ? 'Найближчий стрим'
-        : 'Останній стрим',
+        ? t('Найближчий стрим')
+        : t('Останній стрим'),
   );
   const heroDateText = $derived(
-    heroStream ? formatDate(heroStream.starts_at) : 'Розклад порожній',
+    heroStream ? formatDate(heroStream.starts_at) : t('Розклад порожній'),
   );
 
   // У шапці показуємо лише ті жетони, для яких є стрими.
@@ -455,7 +475,7 @@
       error = '';
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
-      pushToast(`Помилка завантаження даних: ${error}`, 'error');
+      pushToast(`${t('Помилка завантаження даних')}: ${error}`, 'error');
     } finally {
       loading = false;
     }
@@ -506,7 +526,7 @@
         if (liveUrl) {
           target = liveUrl;
         } else {
-          pushToast('Активний drops-стрим не знайдено — відкрито каталог.', 'warn');
+          pushToast(t('Активний drops-стрим не знайдено — відкрито каталог.'), 'warn');
         }
       } catch (err) {
         pushToast(err instanceof Error ? err.message : String(err), 'warn');
@@ -672,8 +692,8 @@
     participantCache.delete(stream.id);
     pushToast(
       participantUrls(stream).length
-        ? 'Учасник вийшов з ефіру — відкрито наступного.'
-        : 'Стрим вийшов з ефіру — відкрито наступного.',
+        ? t('Учасник вийшов з ефіру — відкрито наступного.')
+        : t('Стрим вийшов з ефіру — відкрито наступного.'),
       'warn',
     );
     return true;
@@ -756,7 +776,7 @@
               current.events.push({ stream_id: stream.id, kind: 'opened' });
               changed = true;
               await play('start', current.settings.play_event_sounds);
-              pushToast('Стрим розпочався. Посилання відкрито у браузері.', 'warn');
+              pushToast(t('Стрим розпочався. Посилання відкрито у браузері.'), 'warn');
             }
           }
         }
@@ -787,7 +807,7 @@
               current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
               changed = true;
               await play('start', current.settings.play_event_sounds);
-              pushToast('Стрим ще триває — відкрито повторно.', 'warn');
+              pushToast(t('Стрим ще триває — відкрито повторно.'), 'warn');
             }
           }
         }
@@ -818,7 +838,7 @@
                 await recordDailyOpen(stream.id, today);
                 current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
                 changed = true;
-                pushToast('Стрим відновлено для отримання нагород.', 'warn');
+                pushToast(t('Стрим відновлено для отримання нагород.'), 'warn');
               }
             }
           }
@@ -853,11 +873,11 @@
           changed = true;
           await play('finish', current.settings.play_event_sounds);
           try {
-            await api.notify('Стрім завершено', 'Не забуть забрати drops');
+            await api.notify(t('Стрім завершено'), t('Не забуть забрати drops'));
           } catch {
             // Системні сповіщення можуть бути вимкнені користувачем.
           }
-          pushToast('Стрим завершено. Не забудьте забрати Drops.', 'success');
+          pushToast(t('Стрим завершено. Не забудьте забрати Drops.'), 'success');
         }
 
         const minutesNow = effectiveMinutes(stream, stamp);
@@ -880,15 +900,15 @@
           if (quiet) continue;
           await play('milestone', current.settings.play_event_sounds);
           const label = milestone.kind === 'tokens'
-            ? `+${milestone.amount} жетонів`
+            ? `+${milestone.amount} ${t('жетонів')}`
             : milestone.name;
           try {
-            await api.notify('Нагорода за перегляд', label);
+            await api.notify(t('Нагорода за перегляд'), label);
           } catch {
             // Системні сповіщення можуть бути вимкнені користувачем.
           }
-          pushToast(`Час перегляду ${milestone.watch_minutes} хв: ${label}`, 'success');
-          showAchievement('Нагорода доступна', label, milestone.kind === 'tokens' ? tokenSrc(milestone.token_type_id ?? 0) : undefined);
+          pushToast(`${t('Час перегляду')} ${milestone.watch_minutes} ${t('хв')}: ${label}`, 'success');
+          showAchievement(t('Нагорода доступна'), label, milestone.kind === 'tokens' ? tokenSrc(milestone.token_type_id ?? 0) : undefined);
         }
       }
 
@@ -926,7 +946,7 @@
     await saveStream(input);
     showStreamForm = false;
     await reload();
-    pushToast(input.id ? 'Стрим оновлено.' : 'Стрим додано.');
+    pushToast(input.id ? t('Стрим оновлено.') : t('Стрим додано.'));
   }
 
   onMount(() => {
@@ -1134,13 +1154,13 @@
 <div class="bars top titlebar" data-tauri-drag-region>
   <span class="tb-title" data-tauri-drag-region>WOT STREAM TRACKER</span>
   <div class="tb-btns">
-    <button type="button" aria-label="Свернуть" onclick={() => void getCurrentWindow().minimize()}>
+    <button type="button" aria-label={t('Свернуть')} onclick={() => void getCurrentWindow().minimize()}>
       <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.2" fill="none" /></svg>
     </button>
-    <button type="button" aria-label="Развернуть" onclick={() => void getCurrentWindow().toggleMaximize()}>
+    <button type="button" aria-label={t('Развернуть')} onclick={() => void getCurrentWindow().toggleMaximize()}>
       <svg width="12" height="12" viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2" fill="none" /></svg>
     </button>
-    <button type="button" class="x" aria-label="Закрыть" onclick={() => void getCurrentWindow().close()}>
+    <button type="button" class="x" aria-label={t('Закрыть')} onclick={() => void getCurrentWindow().close()}>
       <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.2" fill="none" /></svg>
     </button>
   </div>
@@ -1150,16 +1170,16 @@
   <div class="loading-screen">
     <div>
       <div class="spinner"></div>
-      <div>Завантаження бази даних…</div>
+      <div>{t('Завантаження бази даних…')}</div>
     </div>
   </div>
 {:else if !snapshot}
   <div class="loading-screen">
     <div>
-      <div class="badge gold" style="margin-bottom: 12px"><Icon name="warning" size={13} /> Помилка</div>
-      <div style="margin-bottom: 14px">{error || 'Не вдалося завантажити дані.'}</div>
+      <div class="badge gold" style="margin-bottom: 12px"><Icon name="warning" size={13} /> {t('Помилка')}</div>
+      <div style="margin-bottom: 14px">{error || t('Не вдалося завантажити дані.')}</div>
       <button class="btn primary" type="button" onclick={() => void reload()}>
-        <Icon name="refresh" size={15} /> Повторити
+        <Icon name="refresh" size={15} /> {t('Повторити')}
       </button>
     </div>
   </div>
@@ -1168,13 +1188,32 @@
 
   <div class="shell" class:fixed={view !== 'home'}>
     <header>
-      <button class="brand brand-btn" type="button" use:tooltip={'На головну'} onclick={() => go('home')}>
+      <button class="brand brand-btn" type="button" use:tooltip={t('На головну')} onclick={() => go('home')}>
         <div class="mark"><img class="brand-tank" src="/tank.svg" alt="" /></div>
         <div>
           <b>WOT Stream Tracker</b>
-          <span>Розклад стримів з Twich Drops для World of Tanks</span>
+          <span>{t('Розклад стримів з Twich Drops для World of Tanks')}</span>
         </div>
       </button>
+      <div class="lang-switch" role="group" aria-label={t('Мова')}>
+        {#each ['ua', 'en'] as lang (lang)}
+          <span class="lang-item">
+            <button
+              class="lang-tank"
+              class:active={(settings.language ?? 'ua') === lang}
+              class:hit={langHit === lang}
+              type="button"
+              aria-label={lang === 'ua' ? t('Українська') : 'English'}
+              aria-pressed={(settings.language ?? 'ua') === lang}
+              onclick={() => void setLanguage(lang as Lang)}
+            >
+              <svg class="tank" viewBox="0 0 512 512" aria-hidden="true"><use href="#tankMark" /></svg>
+              <svg class="hole" viewBox="0 0 200 200" aria-hidden="true"><use href="#holeShape" /></svg>
+            </button>
+            <small class:on={(settings.language ?? 'ua') === lang}>{lang.toUpperCase()}</small>
+          </span>
+        {/each}
+      </div>
       <div class="score" use:tooltip={rotatingToken?.name ?? ''}>
         {#if rotatingToken}
           <div class="side">
@@ -1203,24 +1242,24 @@
       {/if}
       {#if heroIsLive && heroSourceLabel}
         <div class="opened-source" use:tooltip={heroSource ?? ''}>
-          Відкрито <b>{heroSourceLabel}</b>
+          {t('Відкрито')} <b>{heroSourceLabel}</b>
         </div>
       {/if}
       <div>
         <div class="kicker">
           {heroLabel}
           {#if heroStream && isFullyClaimed(heroStream)}
-            <span class="live">Переглянуто</span>
+            <span class="live">{t('Переглянуто')}</span>
           {:else if heroIsLive}
-            <span class="live on-air">В ефірі</span>
+            <span class="live on-air">{t('В ефірі')}</span>
           {:else if heroStream}
-            <span class="live">Очікування</span>
+            <span class="live">{t('Очікування')}</span>
           {/if}
         </div>
         <h1 class="display" data-text={heroDateText}>
           {heroDateText}
           {#if heroStream?.ends_at}
-            <span class="stream-hours">{streamHours(heroStream)} год</span>
+            <span class="stream-hours">{streamHours(heroStream)} {t('год')}</span>
           {/if}
         </h1>
         {#if heroStream}
@@ -1232,13 +1271,13 @@
           />
           {#if heroIsLive}
             <button class="cta" type="button" onclick={() => void openStream(heroStream!)}>
-              <span>Відкрити стрім →</span>
+              <span>{t('Відкрити стрім →')}</span>
             </button>
           {/if}
         {:else}
-          <div class="meta" style="margin-top: 16px">Додайте перший стрим, щоб увімкнути нагадування.</div>
+          <div class="meta" style="margin-top: 16px">{t('Додайте перший стрим, щоб увімкнути нагадування.')}</div>
           <button class="cta" type="button" onclick={openNewStream}>
-            <span>Додати стрим →</span>
+            <span>{t('Додати стрим →')}</span>
           </button>
         {/if}
       </div>
@@ -1249,7 +1288,7 @@
           <div class="line"></div>
         {/if}
       {#if heroIsLive && liveTarget}
-        <div class="ring" use:tooltip={`До нагороди: ${formatCountdown(Math.max(0, (liveTarget - liveElapsedMin) * 60_000))}`}>
+        <div class="ring" use:tooltip={`${t('До нагороди')}: ${formatCountdown(Math.max(0, (liveTarget - liveElapsedMin) * 60_000))}`}>
           <div class="ring-box" class:burst>
             <svg viewBox="0 0 160 160" aria-hidden="true">
               <defs>
@@ -1288,10 +1327,10 @@
             <div class="ring-text">
               {#if ringDone}
                 <span class="ring-num">✓</span>
-                <span class="ring-unit">{liveTarget} хв · готово</span>
+                <span class="ring-unit">{liveTarget} {t('хв')} · {t('готово')}</span>
               {:else}
                 <span class="ring-num">{clockHMS((liveTarget - liveElapsedMin) * 60)}</span>
-                <span class="ring-unit">до {liveTarget} хв</span>
+                <span class="ring-unit">{t('до')} {liveTarget} {t('хв')}</span>
               {/if}
             </div>
           </div>
@@ -1303,7 +1342,7 @@
     <div class="lower">
       <div>
         <div class="title">
-          <span class="name">Далі в черзі</span>
+          <span class="name">{t('Далі в черзі')}</span>
         </div>
         <div class="upcoming" bind:clientWidth={upcomingWidth} style={`--view-w:${upcomingWidth}px`}>
           {#if upcomingCount}
@@ -1318,21 +1357,21 @@
                   <div class="up-top">
                     <span class="up-date">
                       {formatDate(stream.starts_at)}
-                      {#if stream.ends_at}<span class="stream-hours">{streamHours(stream)} год</span>{/if}
+                      {#if stream.ends_at}<span class="stream-hours">{streamHours(stream)} {t('год')}</span>{/if}
                     </span>
                     <span class="up-start">{formatTime(stream.starts_at)}</span>
                   </div>
                   {#if tokenMilestones(stream).length || rewardMilestones(stream).length}
                     <div class="badges">
                       {#each tokenMilestones(stream) as milestone, i (milestone.id)}
-                        <span class={`badge ${i === 0 ? 'badge-time' : 'badge-mile-time'}`}>{milestone.watch_minutes} ХВ</span>
+                        <span class={`badge ${i === 0 ? 'badge-time' : 'badge-mile-time'}`}>{milestone.watch_minutes} {t('ХВ')}</span>
                         <span class="badge badge-token">
                           <img src={tokenSrc(milestone.token_type_id ?? 0)} alt="" />
                           {milestone.amount}
                         </span>
                       {/each}
                       {#if rewardMilestones(stream).length}
-                        <span class="badge badge-extra">{extraRewardsMinutes(stream)} ХВ · {extraRewardsSummary(stream)}</span>
+                        <span class="badge badge-extra">{extraRewardsMinutes(stream)} {t('ХВ')} · {extraRewardsSummary(stream)}</span>
                       {/if}
                     </div>
                   {/if}
@@ -1340,18 +1379,18 @@
               {/each}
             </div>
           {:else}
-            <div class="empty">Більше майбутніх стримів у розкладі немає.</div>
+            <div class="empty">{t('Більше майбутніх стримів у розкладі немає.')}</div>
           {/if}
         </div>
         <div class="upcoming-footer">
-          <button class="add" type="button" onclick={openNewStream}>+ Додати стрим</button>
+          <button class="add" type="button" onclick={openNewStream}>{t('+ Додати стрим')}</button>
           {#if upcomingCount > 1}
             <div class="upcoming-nav">
-              <button type="button" onclick={() => advanceUpcoming(1)}>← Далі</button>
+              <button type="button" onclick={() => advanceUpcoming(1)}>{t('← Далі')}</button>
               <b>
                 {String((upcomingStep % upcomingCount) + 1).padStart(2, '0')} / {String(upcomingCount).padStart(2, '0')}
               </b>
-              <button type="button" onclick={() => advanceUpcoming(-1)}>Назад →</button>
+              <button type="button" onclick={() => advanceUpcoming(-1)}>{t('Назад →')}</button>
             </div>
           {/if}
         </div>
@@ -1360,11 +1399,11 @@
       <div
         class="film-zone"
         role="region"
-        aria-label="Карусель нагород"
+        aria-label={t('Карусель нагород')}
         onpointerenter={() => (rewardPaused = true)}
         onpointerleave={() => (rewardPaused = false)}
       >
-        <div class="film-title">Нагороди</div>
+        <div class="film-title">{t('Нагороди')}</div>
         <div class="film" bind:clientWidth={filmWidth} style={`--view-w:${filmWidth}px`}>
           {#if rewardCount}
             <div
@@ -1389,14 +1428,14 @@
                     {@const missing = Math.max(0, reward.cost - Number(reward.collected))}
                     <div class="lock-hint">
                       <i><Icon name="lock" size={18} /></i>
-                      <span>Не вистачає {missing} {pluralTokens(missing)}</span>
+                      <span>{t('Не вистачає')} {missing} {pluralTokens(missing)}</span>
                     </div>
                   {/if}
                 </div>
               {/each}
             </div>
           {:else}
-            <div class="empty">Нагород не додано.</div>
+            <div class="empty">{t('Нагород не додано.')}</div>
           {/if}
         </div>
         <div class="film-nav">
@@ -1404,7 +1443,7 @@
             type="button"
             disabled={rewardCount < 2}
             onclick={() => advanceRewards(1)}
-          >← Далі</button>
+          >{t('← Далі')}</button>
           <b>
             {String(rewardCount ? (rewardStep % rewardCount) + 1 : 0).padStart(2, '0')} / {String(rewardCount).padStart(2, '0')}
           </b>
@@ -1412,7 +1451,7 @@
             type="button"
             disabled={rewardCount < 2}
             onclick={() => advanceRewards(-1)}
-          >Назад →</button>
+          >{t('Назад →')}</button>
         </div>
       </div>
     </div>
@@ -1449,8 +1488,8 @@
         <button class:on={view === item.id} type="button" onclick={() => go(item.id)}>{item.label}</button>
       {/each}
       <span class="sep"></span>
-      <button type="button" onclick={() => void openLink(settings.drops_url)}>Забрати Drops</button>
-      <button type="button" onclick={() => (showThanks = true)}>Подяка</button>
+      <button type="button" onclick={() => void openLink(settings.drops_url)}>{t('Забрати Drops')}</button>
+      <button type="button" onclick={() => (showThanks = true)}>{t('Подяка')}</button>
     </nav>
   </div>
 

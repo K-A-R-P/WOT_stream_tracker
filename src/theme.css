@@ -44,6 +44,19 @@ header { display: flex; align-items: center; justify-content: space-between; }
 .brand b { display: block; font-family: var(--font-display); font-size: 20px; font-weight: 400; text-transform: uppercase; letter-spacing: .05em; line-height: 1; }
 .brand span { display: block; margin-top: 4px; color: rgba(243,245,248,.52); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
 .score { display: flex; align-items: stretch; font-family: var(--font-display); }
+.lang-switch { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
+.lang-item { display: inline-flex; align-items: center; gap: 5px; }
+.lang-tank { position: relative; width: 60px; height: 42px; padding: 0; border: 0; background: none; color: rgba(243,245,248,.28); cursor: pointer; transition: color .3s, transform .2s; }
+.lang-tank:hover { color: rgba(243,245,248,.62); transform: translateY(-1px); }
+.lang-tank .tank { position: absolute; top: 0; left: 0; width: 60px; height: 42px; fill: currentColor; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+.lang-tank .hole { position: absolute; top: 22px; left: 58%; width: 32px; height: 32px; transform: translate(-50%,-50%) scale(.1); opacity: 0; pointer-events: none; transition: transform .35s cubic-bezier(.2,1.5,.3,1), opacity .2s; }
+.lang-tank.active { color: #e8b84b; filter: drop-shadow(0 0 10px rgba(232,184,75,.55)); }
+.lang-tank.active .hole { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+.lang-tank.hit .hole { animation: langImpact .55s cubic-bezier(.2,.9,.3,1); }
+.lang-item small { font: 800 10px var(--font-display); letter-spacing: .14em; color: rgba(243,245,248,.32); }
+.lang-item small.on { color: #e8b84b; }
+@keyframes langImpact { 0% { transform: translate(-50%,-50%) scale(1.8); } 45% { transform: translate(-50%,-50%) scale(.82); } 100% { transform: translate(-50%,-50%) scale(1); } }
+.no-anim .lang-tank.hit .hole { animation: none; }
 .score .side { padding: 8px 16px; background: linear-gradient(90deg, #e8b84b, #ff9f43); color: #15171c; font-weight: 800; text-transform: uppercase; font-size: 12px; letter-spacing: .08em; display: flex; align-items: center; gap: 8px; }
 .score .side img { width: 20px; height: 20px; object-fit: contain; }
 .score .num { padding: 8px 14px; background: #15191f; border: 1px solid rgba(232,184,75,.4); font-weight: 800; font-variant-numeric: tabular-nums; }

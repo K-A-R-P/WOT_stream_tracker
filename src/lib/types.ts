@@ -100,6 +100,7 @@ export interface StreamEvent {
 }
 
 export interface Settings {
+  language: 'ua' | 'en';
   stream_url: string;
   drops_url: string;
   referral_url: string;
