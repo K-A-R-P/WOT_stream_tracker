@@ -1066,20 +1066,9 @@
     </g>
     <path
       id="tankShape"
-      vector-effect="non-scaling-stroke"
       d="M2952 3327 c-20 -31 -29 -35 -345 -124 l-324 -93 -839 10 c-461 5 -962 10 -1111 10 l-273 0 0 -35 0 -35 123 -1 c310 -1 2083 -45 2094 -52 6 -4 28 -36 48 -72 32 -57 44 -69 98 -98 l62 -32 -106 -3 -106 -3 -64 -67 -64 -66 -412 -36 c-489 -43 -469 -37 -516 -162 -28 -77 -34 -118 -17 -118 5 0 58 -44 117 -98 216 -195 464 -388 591 -459 l63 -36 1162 5 c1305 6 1187 -2 1314 82 84 55 274 228 387 351 l91 100 34 153 35 153 33 -6 c40 -7 43 7 13 65 -75 146 -133 160 -706 160 l-391 0 -7 111 c-8 124 -36 246 -65 288 -43 59 -199 94 -406 90 -99 -2 -100 -1 -115 25 l-15 26 -182 0 -181 0 -20 -33z"
     />
     <g id="tankMark" transform="translate(0,512) scale(0.1,-0.1)" fill="currentColor" stroke="none">
-      <use href="#tankShape" />
-    </g>
-    <g
-      id="tankOutline"
-      transform="translate(0,512) scale(0.1,-0.1)"
-      fill="none"
-      stroke="#e8b84b"
-      stroke-width="1.3"
-      stroke-linejoin="round"
-    >
       <use href="#tankShape" />
     </g>
     <g id="crosshairShape" fill="#ff8f6b">

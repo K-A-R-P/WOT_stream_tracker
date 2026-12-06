@@ -148,7 +148,7 @@
 .thanks-tank { width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 0 10px rgba(232,184,75,.3)); }
 .thanks-text { margin: 0; color: rgba(243,245,248,.75); font-size: 13px; line-height: 1.6; }
 .thanks-nick { display: flex; align-items: center; gap: 9px; padding: 9px 11px; background: rgba(255,255,255,.04); border: 1px solid rgba(232,184,75,.38); }
-.thanks-nick > .thanks-nick-tank { width: 20px; height: 20px; flex: 0 0 auto; filter: drop-shadow(0 0 3px rgba(232,184,75,.45)); }
+.thanks-nick > .thanks-nick-tank { width: 30px; height: 30px; flex: 0 0 auto; color: #e8b84b; filter: drop-shadow(0 0 5px rgba(232,184,75,.4)); }
 .thanks-nick span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #ffd76a; font: 800 13px var(--font-display); letter-spacing: .05em; }
 
 @media (max-width: 1100px) {
