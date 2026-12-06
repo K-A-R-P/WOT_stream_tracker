@@ -31,7 +31,7 @@
     <img class="thanks-tank" src="/tank.svg" alt="" />
     <p class="thanks-text">Трекер зібраний руками. Якщо він реально допомагає з Drops — підтримай автора золотом або стань рекрутом. Один клік, нуль зобов’язань.</p>
     <div class="thanks-nick">
-      <img src="/token-icons/festive_token.png" alt="" />
+      <svg class="thanks-nick-tank" viewBox="0 0 512 512" aria-hidden="true"><use href="#tankOutline" /></svg>
       <span>{NICK}</span>
       <button class="btn primary" type="button" onclick={() => void copy()} use:tooltip={'Скопіювати нік'}>
         <Icon name="copy" size={14} />
