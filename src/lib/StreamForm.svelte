@@ -1,10 +1,18 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
   import Drawer from './Drawer.svelte';
   import { tooltip } from './tooltip';
+  import { api } from './api';
   import { DEFAULT_REWARD_ICON, DEFAULT_TOKEN_ICON } from './db';
   import { isHttpUrl, localInputNow } from './format';
-  import type { StreamInput, StreamRewardInput, StreamRow, TokenType } from './types';
+  import type {
+    ParticipantStatus,
+    StreamInput,
+    StreamRewardInput,
+    StreamRow,
+    TokenType,
+  } from './types';
 
   interface Props {
     stream: StreamRow | null;
@@ -64,6 +72,87 @@
   let nextKey = $state(10_000);
   let error = $state('');
   let saving = $state(false);
+
+  // Статус онлайну для кожного учасника — оновлюється раз на 30 секунд.
+  type ParticipantState = 'checking' | 'online' | 'offline' | 'unknown';
+  const STATE_LABEL: Record<ParticipantState, string> = {
+    checking: 'перевіряємо…',
+    online: 'в ефірі',
+    offline: 'не в ефірі',
+    unknown: 'неможливо перевірити',
+  };
+  let participantStates = $state<Record<string, ParticipantState>>({});
+  let statusChecked = $state(false);
+  let statusLoading = $state(false);
+  let statusCheckAt = 0;
+  let statusTimer: number | undefined;
+
+  const participantLines = $derived(
+    participantUrls
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean),
+  );
+  const onlineCount = $derived(
+    participantLines.filter((url) => participantStates[url] === 'online').length,
+  );
+
+  function channelLabel(url: string): string {
+    try {
+      const parsed = new URL(url);
+      return parsed.pathname.split('/').filter(Boolean)[0] || parsed.hostname;
+    } catch {
+      return url;
+    }
+  }
+
+  function stateOf(url: string): ParticipantState {
+    return participantStates[url] ?? (statusChecked ? 'unknown' : 'checking');
+  }
+
+  async function checkStatus(force = false) {
+    const lines = participantLines;
+    if (!lines.length) {
+      participantStates = {};
+      statusChecked = false;
+      return;
+    }
+    if (!force && Date.now() - statusCheckAt < 30_000) return;
+    statusLoading = true;
+    try {
+      const statuses: ParticipantStatus[] = await api.checkParticipants(lines);
+      const byUrl = new Map(statuses.map((item) => [item.url, item.online]));
+      const next: Record<string, ParticipantState> = {};
+      for (const url of lines) {
+        next[url] = byUrl.has(url) ? (byUrl.get(url) ? 'online' : 'offline') : 'unknown';
+      }
+      participantStates = next;
+    } catch {
+      const next: Record<string, ParticipantState> = {};
+      for (const url of lines) next[url] = 'unknown';
+      participantStates = next;
+    } finally {
+      statusChecked = true;
+      statusCheckAt = Date.now();
+      statusLoading = false;
+    }
+  }
+
+  function scheduleStatusCheck() {
+    window.clearTimeout(statusTimer);
+    statusTimer = window.setTimeout(() => void checkStatus(true), 700);
+  }
+
+  onMount(() => {
+    if (showParticipants) void checkStatus();
+    const interval = window.setInterval(() => {
+      if (showParticipants) void checkStatus(true);
+    }, 30_000);
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(statusTimer);
+    };
+  });
 
   const tokenIcon = (typeId: number) =>
     tokenTypes.find((type) => type.id === typeId)?.icon || DEFAULT_TOKEN_ICON;
@@ -206,20 +295,48 @@
         class="participants-toggle"
         type="button"
         aria-expanded={showParticipants}
-        onclick={() => (showParticipants = !showParticipants)}
+        onclick={() => {
+          showParticipants = !showParticipants;
+          if (showParticipants) void checkStatus();
+        }}
       >
         <Icon name="chevron" size={14} class={showParticipants ? 'chev-open' : ''} />
-        Учасники стриму {participantUrls.trim() ? '· заповнено' : ''}
+        Учасники стриму {participantLines.length
+          ? statusChecked
+            ? `· ${onlineCount} в ефірі`
+            : '· заповнено'
+          : ''}
       </button>
       {#if showParticipants}
         <textarea
           class="input"
           rows="3"
           bind:value={participantUrls}
+          oninput={scheduleStatusCheck}
           placeholder={'https://www.twitch.tv/перший\nhttps://www.twitch.tv/другий'}
           aria-label="Посилання учасників, по одному в рядку"
         ></textarea>
         <p class="participants-hint">Одне посилання в рядку. Якщо заповнено — автовідкриття перевіряє тільки їх, у вказаному порядку.</p>
+        {#if participantLines.length}
+          <div class="participant-status-list">
+            {#each participantLines as url, index (index)}
+              <div class="participant-status-row">
+                <span class="status-dot {stateOf(url)}" aria-hidden="true"></span>
+                <span class="status-channel">{channelLabel(url)}</span>
+                <span class="status-label">{STATE_LABEL[stateOf(url)]}</span>
+              </div>
+            {/each}
+          </div>
+          <button
+            class="participant-refresh"
+            type="button"
+            disabled={statusLoading}
+            onclick={() => void checkStatus(true)}
+          >
+            <Icon name="refresh" size={13} />
+            Оновити статус
+          </button>
+        {/if}
       {/if}
     </div>
 
