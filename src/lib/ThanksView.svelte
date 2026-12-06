@@ -26,10 +26,10 @@
   }
 </script>
 
-<Drawer title="Дякую за гру!" subtitle="Подяка автору" onclose={onclose}>
+<Drawer title="Дякую, що користуєшся" subtitle="Подяка автору" onclose={onclose}>
   <div class="thanks-body">
     <img class="thanks-tank" src="/tank.svg" alt="" />
-    <p class="thanks-text">Ви можете подякувати автору, подарувавши трохи золота або ставши рекрутом.</p>
+    <p class="thanks-text">Трекер зібраний руками. Якщо він реально допомагає з Drops — підтримай автора золотом або стань рекрутом. Один клік, нуль зобов’язань.</p>
     <div class="thanks-nick">
       <img src="/token-icons/festive_token.png" alt="" />
       <span>{NICK}</span>
