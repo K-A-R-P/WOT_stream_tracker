@@ -123,6 +123,13 @@
 
 /* Вікно подяки */
 .drawer:has(.thanks-body) { width: min(380px, 100%); }
+.participants-field { display: flex; flex-direction: column; gap: 8px; }
+.participants-toggle { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 0; border: 0; background: none; color: rgba(243,245,248,.55); font: 800 10px var(--font-display); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+.participants-toggle:hover { color: var(--gold); }
+.participants-toggle :global(.chev-open) { transform: rotate(90deg); }
+.participants-field textarea.input { resize: vertical; min-height: 70px; line-height: 1.5; }
+.participants-hint { margin: 0; color: rgba(243,245,248,.38); font-size: 11px; line-height: 1.45; }
+
 .thanks-body { display: flex; flex-direction: column; gap: 12px; }
 .thanks-tank { width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 0 10px rgba(232,184,75,.3)); }
 .thanks-text { margin: 0; color: rgba(243,245,248,.75); font-size: 13px; line-height: 1.6; }

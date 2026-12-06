@@ -71,6 +71,7 @@ export interface StreamRow {
   watch_minutes: number;
   custom_url: string | null;
   note: string | null;
+  participant_urls: string;
   watched: boolean;
   watched_minutes: number | null;
   watched_source?: string | null;
@@ -149,6 +150,7 @@ export interface StreamInput {
   ends_at?: string | null;
   custom_url: string | null;
   note: string | null;
+  participant_urls?: string;
   /** Усі жетони та нагороди — однакові віхи з власним часом перегляду. */
   rewards: StreamRewardInput[];
 }
@@ -168,6 +170,12 @@ export interface RewardInput {
   icon?: string;
   expires_at?: string | null;
   sort_order: number;
+}
+
+export interface ParticipantStatus {
+  url: string;
+  login: string;
+  online: boolean;
 }
 
 export type SoundKind = 'start' | 'finish' | 'milestone' | 'hover';

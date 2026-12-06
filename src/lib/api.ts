@@ -5,7 +5,7 @@ import {
   requestPermission,
   sendNotification,
 } from '@tauri-apps/plugin-notification';
-import type { SoundKind } from './types';
+import type { ParticipantStatus, SoundKind } from './types';
 
 let dropsCache: { url: string | null; at: number } | null = null;
 
@@ -26,6 +26,8 @@ export const api = {
   setMinimizeToTray: (enabled: boolean) =>
     invoke<void>('set_minimize_to_tray', { enabled }),
   setTrayLive: (live: boolean) => invoke<void>('set_tray_live', { live }),
+  checkParticipants: (urls: string[]) =>
+    invoke<ParticipantStatus[]>('check_participants_online', { urls }),
   openSoundsDir: () => invoke<void>('open_sounds_dir'),
   enableAutostart: () => enable(),
   disableAutostart: () => disable(),

@@ -30,6 +30,10 @@
   let endsAt = $state(stream?.ends_at ?? '');
   // svelte-ignore state_referenced_locally
   let customUrl = $state(stream?.custom_url ?? '');
+  // svelte-ignore state_referenced_locally
+  let participantUrls = $state(stream?.participant_urls ?? '');
+  // svelte-ignore state_referenced_locally
+  let showParticipants = $state(Boolean(stream?.participant_urls?.trim()));
   // Усі жетони й нагороди — однакові віхи. Новий стрим стартує з однією жетонною віхою (її можна видалити).
   // svelte-ignore state_referenced_locally
   let rewards = $state<RewardDraft[]>(
@@ -115,6 +119,14 @@
       error = 'Посилання має починатися з http:// або https://.';
       return;
     }
+    const participantLines = participantUrls
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (participantLines.some((line) => !isHttpUrl(line))) {
+      error = 'Кожне посилання учасника має починатися з http:// або https://.';
+      return;
+    }
     const valid = rewards.filter((reward) =>
       reward.kind === 'tokens' ? Number(reward.amount) > 0 : Boolean(reward.name.trim()),
     );
@@ -131,6 +143,7 @@
         ends_at: endsAt.trim() || null,
         custom_url: customUrl.trim() || null,
         note: stream?.note ?? null,
+        participant_urls: participantLines.join('\n'),
         rewards: valid
           .map((reward, index) => ({ reward, index }))
           .sort(
@@ -186,6 +199,28 @@
           <Icon name="paste" size={15} />
         </button>
       </div>
+    </div>
+
+    <div class="field span-2 participants-field">
+      <button
+        class="participants-toggle"
+        type="button"
+        aria-expanded={showParticipants}
+        onclick={() => (showParticipants = !showParticipants)}
+      >
+        <Icon name="chevron" size={14} class={showParticipants ? 'chev-open' : ''} />
+        Учасники стриму {participantUrls.trim() ? '· заповнено' : ''}
+      </button>
+      {#if showParticipants}
+        <textarea
+          class="input"
+          rows="3"
+          bind:value={participantUrls}
+          placeholder={'https://www.twitch.tv/перший\nhttps://www.twitch.tv/другий'}
+          aria-label="Посилання учасників, по одному в рядку"
+        ></textarea>
+        <p class="participants-hint">Одне посилання в рядку. Якщо заповнено — автовідкриття перевіряє тільки їх, у вказаному порядку.</p>
+      {/if}
     </div>
 
     <div class="field span-2">

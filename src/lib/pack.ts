@@ -38,6 +38,7 @@ export interface PackStream {
   watchMinutes: number;
   url: string | null;
   note: string | null;
+  participants: string[];
   milestones: PackMilestone[];
 }
 export interface Pack {
@@ -139,6 +140,10 @@ export function buildPack(snapshot: Snapshot, options: ExportOptions): Pack {
         watchMinutes: Math.max(1, Number(stream.watch_minutes) || 1),
         url: stream.custom_url || null,
         note: stream.note || null,
+        participants: (stream.participant_urls ?? '')
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean),
         milestones,
       });
     }
@@ -332,6 +337,9 @@ export function parsePack(text: string): ParsedPack {
       watchMinutes: validInt(row.watchMinutes, LIMITS.minutes) ? row.watchMinutes : 180,
       url: validUrl(row.url),
       note: validNullableText(row.note, LIMITS.noteChars),
+      participants: (Array.isArray(row.participants) ? row.participants : [])
+        .filter((value): value is string => typeof value === 'string' && Boolean(validUrl(value)))
+        .slice(0, 20),
       milestones,
     });
   }
@@ -469,6 +477,7 @@ function streamInput(entry: ImportPlan['streams'][number], typeIds: Map<string, 
     ends_at: endLocal,
     custom_url: item.url,
     note: item.note,
+    participant_urls: item.participants.join('\n'),
     rewards,
   };
 }

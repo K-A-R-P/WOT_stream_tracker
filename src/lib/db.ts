@@ -82,7 +82,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
        ORDER BY tt.sort_order, r.cost DESC, r.id`,
     ),
     db.select<Omit<StreamRow, 'rewards'>[]>(
-      `SELECT s.id, s.starts_at, s.ends_at, s.watch_minutes, s.custom_url, s.note,
+      `SELECT s.id, s.starts_at, s.ends_at, s.watch_minutes, s.custom_url, s.note, s.participant_urls,
               CASE
                 WHEN w.stream_id IS NULL THEN 0
                 WHEN w.source = 'manual' THEN 1
@@ -163,15 +163,16 @@ export async function saveStream(input: StreamInput): Promise<number> {
   if (id) {
     await db.execute(
       `UPDATE streams
-       SET starts_at = $1, ends_at = $2, watch_minutes = $3, custom_url = $4, note = $5
-       WHERE id = $6`,
-      [input.starts_at, input.ends_at ?? null, duration, input.custom_url, input.note, id],
+       SET starts_at = $1, ends_at = $2, watch_minutes = $3, custom_url = $4, note = $5,
+           participant_urls = $6
+       WHERE id = $7`,
+      [input.starts_at, input.ends_at ?? null, duration, input.custom_url, input.note, input.participant_urls ?? '', id],
     );
   } else {
     const result = await db.execute(
-      `INSERT INTO streams (starts_at, ends_at, watch_minutes, custom_url, note)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [input.starts_at, input.ends_at ?? null, duration, input.custom_url, input.note],
+      `INSERT INTO streams (starts_at, ends_at, watch_minutes, custom_url, note, participant_urls)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [input.starts_at, input.ends_at ?? null, duration, input.custom_url, input.note, input.participant_urls ?? ''],
     );
     id = result.lastInsertId ?? 0;
   }

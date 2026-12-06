@@ -70,5 +70,11 @@ pub fn all() -> Vec<Migration> {
             sql: include_str!("../migrations/011_remove_author_name.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 12,
+            description: "add participant links to streams",
+            sql: include_str!("../migrations/012_participant_urls.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }

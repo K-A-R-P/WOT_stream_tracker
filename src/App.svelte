@@ -73,6 +73,7 @@
   let pulseSeq = 0;
   let pulseTimers: number[] = [];
   const knownTotals = new Map<number, number>();
+  const participantCache = new Map<number, { at: number; url: string | null }>();
   let processing = false;
   let viewingStreamId = $state<number | null>(null);
   let toastSeq = 0;
@@ -514,6 +515,28 @@
     }
   }
 
+  // Якщо у стрима є список учасників — перевіряємо тільки його й беремо першого онлайн.
+  // Інакше працює звичайна логіка: custom_url або глобальне посилання.
+  async function streamSource(stream: StreamRow, fallback: string): Promise<string | null> {
+    const urls = (stream.participant_urls ?? '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (!urls.length) return fallback;
+
+    const cached = participantCache.get(stream.id);
+    if (cached && Date.now() - cached.at < 30_000) return cached.url;
+
+    try {
+      const statuses = await api.checkParticipants(urls);
+      const url = statuses.find((item) => item.online)?.url ?? null;
+      participantCache.set(stream.id, { at: Date.now(), url });
+      return url;
+    } catch {
+      return null;
+    }
+  }
+
   async function processSchedule() {
     const current = snapshot;
     if (!current || processing) return;
@@ -548,12 +571,15 @@
           stamp < finish &&
           (!stream.watched || unclaimed.length > 0)
         ) {
-          await recordEvent(stream.id, 'opened');
-          current.events.push({ stream_id: stream.id, kind: 'opened' });
-          changed = true;
-          await openLink(stream.custom_url || current.settings.stream_url, stream.id);
-          await play('start', current.settings.play_event_sounds);
-          pushToast('Стрим розпочався. Посилання відкрито у браузері.', 'warn');
+          const source = await streamSource(stream, stream.custom_url || current.settings.stream_url);
+          if (source) {
+            await recordEvent(stream.id, 'opened');
+            current.events.push({ stream_id: stream.id, kind: 'opened' });
+            changed = true;
+            await openLink(source, stream.id);
+            await play('start', current.settings.play_event_sounds);
+            pushToast('Стрим розпочався. Посилання відкрито у браузері.', 'warn');
+          }
         }
 
         // Багатоденні стрими: якщо є непереглянуті хвилини або незабрані нагороди
@@ -568,12 +594,15 @@
             (event) => event.stream_id === stream.id && event.day === today,
           )
         ) {
-          await recordDailyOpen(stream.id, today);
-          current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
-          changed = true;
-          await openLink(stream.custom_url || current.settings.stream_url, stream.id);
-          await play('start', current.settings.play_event_sounds);
-          pushToast('Стрим ще триває — відкрито повторно.', 'warn');
+          const source = await streamSource(stream, stream.custom_url || current.settings.stream_url);
+          if (source) {
+            await recordDailyOpen(stream.id, today);
+            current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
+            changed = true;
+            await openLink(source, stream.id);
+            await play('start', current.settings.play_event_sounds);
+            pushToast('Стрим ще триває — відкрито повторно.', 'warn');
+          }
         }
 
         if (
@@ -589,11 +618,14 @@
           const watchedMinutes = stream.watched_minutes ?? 0;
           const neededMinutes = target ? Math.max(0, target - watchedMinutes) : 0;
           if (target && neededMinutes > 0 && remainingMinutes >= neededMinutes) {
-            await recordDailyOpen(stream.id, today);
-            current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
-            changed = true;
-            await openLink(stream.custom_url || current.settings.stream_url, stream.id);
-            pushToast('Стрим відновлено для отримання нагород.', 'warn');
+            const source = await streamSource(stream, stream.custom_url || current.settings.stream_url);
+            if (source) {
+              await recordDailyOpen(stream.id, today);
+              current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
+              changed = true;
+              await openLink(source, stream.id);
+              pushToast('Стрим відновлено для отримання нагород.', 'warn');
+            }
           }
         }
 

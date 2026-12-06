@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{AppHandle, Manager, State};
@@ -96,6 +97,15 @@ const TWITCH_GQL_URL: &str = "https://gql.twitch.tv/gql";
 const TWITCH_CLIENT_ID: &str = "kimne78kx3ncx6brgo4mv6wki5h1ko";
 const DIRECTORY_QUERY_HASH: &str =
     "86bcceb4e8b1a51256ff8eed8bd8aae4acacf80d737efe904f84f3aeadf8cafd";
+const USE_LIVE_QUERY_HASH: &str =
+    "639d5f11bfb8bf3053b424d9ef650d04c4ebb7d94711d644afb08fe9a0fad5d9";
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ParticipantStatus {
+    pub url: String,
+    pub login: String,
+    pub online: bool,
+}
 
 /// Первый live-канал из каталога World of Tanks с фильтром DropsEnabled.
 #[tauri::command]
@@ -171,6 +181,86 @@ pub async fn resolve_drops_stream() -> Result<Option<String>, String> {
     }
 
     Ok(None)
+}
+
+/// Перевіряє, які з посилань учасників зараз у ефірі.
+#[tauri::command]
+pub async fn check_participants_online(
+    urls: Vec<String>,
+) -> Result<Vec<ParticipantStatus>, String> {
+    if urls.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut seen = HashSet::new();
+    let mut entries: Vec<(String, String)> = Vec::new();
+    for url in urls {
+        let Ok(parsed) = reqwest::Url::parse(&url) else { continue };
+        let host = parsed.host_str().unwrap_or("");
+        if host != "twitch.tv" && !host.ends_with(".twitch.tv") {
+            continue;
+        }
+        let Some(login) = parsed
+            .path_segments()
+            .and_then(|mut parts| parts.find(|part| !part.is_empty()).map(str::to_string))
+        else {
+            continue;
+        };
+        if login.is_empty() || !seen.insert(login.clone()) {
+            continue;
+        }
+        entries.push((url, login));
+    }
+    if entries.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let payload: Vec<_> = entries
+        .iter()
+        .map(|(_, login)| {
+            serde_json::json!({
+                "operationName": "UseLive",
+                "variables": { "channelLogin": login },
+                "extensions": {
+                    "persistedQuery": { "version": 1, "sha256Hash": USE_LIVE_QUERY_HASH }
+                }
+            })
+        })
+        .collect();
+
+    let response = reqwest::Client::new()
+        .post(TWITCH_GQL_URL)
+        .header("Client-Id", TWITCH_CLIENT_ID)
+        .header("Content-Type", "text/plain;charset=UTF-8")
+        .header("Referer", "https://www.twitch.tv/")
+        .header(
+            "User-Agent",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/152.0.0.0 Safari/537.36",
+        )
+        .body(serde_json::to_string(&payload).unwrap_or_default())
+        .send()
+        .await
+        .map_err(|e| format!("не вдалося перевірити учасників: {e}"))?;
+
+    if !response.status().is_success() {
+        return Err(format!("Twitch вернул ошибку {}", response.status().as_u16()));
+    }
+
+    let body: serde_json::Value = response
+        .json()
+        .await
+        .map_err(|e| format!("не вдалося разобрати відповідь Twitch: {e}"))?;
+    let array = body.as_array();
+
+    let mut result = Vec::with_capacity(entries.len());
+    for (index, (url, login)) in entries.into_iter().enumerate() {
+        let online = array
+            .and_then(|items| items.get(index))
+            .and_then(|item| item["data"]["user"]["stream"].as_object())
+            .is_some();
+        result.push(ParticipantStatus { url, login, online });
+    }
+    Ok(result)
 }
 
 #[tauri::command]
