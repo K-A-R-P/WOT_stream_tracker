@@ -1066,7 +1066,7 @@
             >
               {#each upcomingTrack as stream, index (index)}
                 <div class="up" style={`--i:${index % 6}`}>
-                  <span class="up-index" aria-hidden="true">{String((index % upcomingCount) + 1).padStart(2, '0')}</span>
+                  <span class="up-index" aria-hidden="true"><span>{String((index % upcomingCount) + 1).padStart(2, '0')}</span></span>
                   <div class="up-top">
                     <span class="up-date">
                       {formatDate(stream.starts_at)}
@@ -1099,11 +1099,11 @@
           <button class="add" type="button" onclick={openNewStream}>+ Додати стрим</button>
           {#if upcomingCount > 1}
             <div class="upcoming-nav">
-              <button type="button" onclick={() => advanceUpcoming(-1)}>← Початок</button>
+              <button type="button" onclick={() => advanceUpcoming(1)}>← Далі</button>
               <b>
                 {String((upcomingStep % upcomingCount) + 1).padStart(2, '0')} / {String(upcomingCount).padStart(2, '0')}
               </b>
-              <button type="button" onclick={() => advanceUpcoming(1)}>Кінець →</button>
+              <button type="button" onclick={() => advanceUpcoming(-1)}>Назад →</button>
             </div>
           {/if}
         </div>
