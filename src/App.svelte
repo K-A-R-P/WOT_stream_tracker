@@ -10,6 +10,7 @@
   import ScheduleView from './lib/ScheduleView.svelte';
   import SettingsView from './lib/SettingsView.svelte';
   import StreamForm from './lib/StreamForm.svelte';
+  import ThanksView from './lib/ThanksView.svelte';
   import { api } from './lib/api';
   import {
     DEFAULT_SETTINGS,
@@ -54,6 +55,7 @@
     'https://www.twitch.tv/directory/category/world-of-tanks?tl=DropsEnabled';
   let view = $state<View>('home');
   let showStreamForm = $state(false);
+  let showThanks = $state(false);
   let editingStream = $state<StreamRow | null>(null);
   let toasts = $state<Toast[]>([]);
   let rewardStep = $state(0);
@@ -680,16 +682,6 @@
     pushToast(input.id ? 'Стрим оновлено.' : 'Стрим додано.');
   }
 
-  async function copyAuthor() {
-    try {
-      await navigator.clipboard.writeText(settings.author_name);
-      pushToast(`Ім’я «${settings.author_name}» скопійовано.`);
-    } catch {
-      pushToast('Не вдалося скопіювати ім’я.', 'error');
-    }
-    await openLink(settings.referral_url);
-  }
-
   onMount(() => {
     let unlisten: (() => void) | undefined;
     const particleHost = document.getElementById('particles');
@@ -1202,7 +1194,7 @@
       {/each}
       <span class="sep"></span>
       <button type="button" onclick={() => void openLink(settings.drops_url)}>Забрати Drops</button>
-      <button type="button" onclick={() => void copyAuthor()}>Подяка</button>
+      <button type="button" onclick={() => (showThanks = true)}>Подяка</button>
     </nav>
   </div>
 
@@ -1212,6 +1204,17 @@
       tokenTypes={snapshot.tokenTypes}
       onsave={saveStreamFromForm}
       oncancel={() => (showStreamForm = false)}
+    />
+  {/if}
+
+  {#if showThanks}
+    <ThanksView
+      nickname={settings.author_name}
+      onclose={() => (showThanks = false)}
+      onrecruit={() => {
+        showThanks = false;
+        void openLink(settings.referral_url);
+      }}
     />
   {/if}
 
