@@ -51,8 +51,8 @@
     { id: 'rewards', label: 'Нагороди' },
     { id: 'settings', label: 'Налаштування' },
   ];
-  const DROPS_DIRECTORY_URL =
-    'https://www.twitch.tv/directory/category/world-of-tanks?tl=DropsEnabled';
+  const DROPS_DIRECTORY_BASE = 'https://www.twitch.tv/directory/category/world-of-tanks';
+  const DROPS_DIRECTORY_URL = `${DROPS_DIRECTORY_BASE}?tl=DropsEnabled`;
   let view = $state<View>('home');
   let showStreamForm = $state(false);
   let showThanks = $state(false);
@@ -446,18 +446,25 @@
     }
   }
 
-  function isDropsDirectoryUrl(url: string): boolean {
+  // Повертає каталог із ?tl=DropsEnabled, якщо це саме catalog World of Tanks
+  // (з параметром або без нього). Для всіх інших посилань — null.
+  function dropsDirectoryUrl(url: string): string | null {
     try {
       const value = new URL(url);
       const expected = new URL(DROPS_DIRECTORY_URL);
-      return (
-        value.protocol === expected.protocol &&
-        value.hostname === expected.hostname &&
-        value.pathname === expected.pathname &&
-        value.searchParams.get('tl') === expected.searchParams.get('tl')
-      );
+      if (
+        value.protocol !== expected.protocol ||
+        value.hostname !== expected.hostname ||
+        value.pathname !== expected.pathname
+      ) {
+        return null;
+      }
+      if (value.search === '' || value.search === '?tl=DropsEnabled') return DROPS_DIRECTORY_URL;
+      return null;
     } catch {
-      return url === DROPS_DIRECTORY_URL;
+      return url === DROPS_DIRECTORY_BASE || url === DROPS_DIRECTORY_URL
+        ? DROPS_DIRECTORY_URL
+        : null;
     }
   }
 
@@ -465,7 +472,9 @@
     if (!url) return;
     let target = url;
 
-    if (isDropsDirectoryUrl(url)) {
+    const dropsUrl = dropsDirectoryUrl(url);
+    if (dropsUrl) {
+      target = dropsUrl;
       try {
         const liveUrl = await api.resolveDropsStream();
         if (liveUrl) {
