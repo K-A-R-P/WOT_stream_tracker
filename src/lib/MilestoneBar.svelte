@@ -2,11 +2,14 @@
   import { tooltip } from './tooltip';
   import { t } from './i18n.svelte';
   import type { StreamReward, StreamRow } from './types';
+  import { createBarFx, type BarFx } from './barFx';
 
   interface Props {
     stream: StreamRow;
     watched: number;
     tokenSrc: (tokenTypeId: number) => string;
+    /** Стрим зараз в ефірі: вмикає постріли, гільзи й уламки. */
+    live?: boolean;
   }
 
   interface Node {
@@ -20,7 +23,12 @@
     start: boolean;
   }
 
-  let { stream, watched, tokenSrc }: Props = $props();
+  let { stream, watched, tokenSrc, live = false }: Props = $props();
+
+  let ruler = $state<HTMLElement>();
+  let progress = $state<HTMLElement>();
+  let canvas = $state<HTMLCanvasElement>();
+  let fx = $state.raw<BarFx>();
 
   let hitIds = $state<number[]>([]);
   // svelte-ignore state_referenced_locally
@@ -74,12 +82,45 @@
     })),
   ]);
 
+  // Уламки й гільзи на canvas: «голова» шкали береться з реальної ширини заливки.
+  $effect(() => {
+    if (!canvas) return;
+    const el = canvas;
+    const f = createBarFx(el, () => {
+      if (!progress) return null;
+      const a = progress.getBoundingClientRect();
+      const c = el.getBoundingClientRect();
+      return { x: a.right - c.left, y: a.top + a.height / 2 - c.top };
+    });
+    const ro = new ResizeObserver(() => f.resize());
+    ro.observe(el);
+    fx = f;
+    return () => {
+      ro.disconnect();
+      f.destroy();
+      fx = undefined;
+    };
+  });
+
+  const firing = $derived(live && fill < 100);
+  $effect(() => {
+    fx?.setLive(firing);
+  });
+
+  function burstAt(index: number) {
+    if (!ruler || !canvas || !fx) return;
+    const r = ruler.getBoundingClientRect();
+    const c = canvas.getBoundingClientRect();
+    fx.burst(r.left - c.left + (r.width * index) / milestones.length, r.top + r.height / 2 - c.top);
+  }
+
   $effect(() => {
     const current = watched;
     for (const milestone of milestones) {
       if (prevWatched < milestone.watch_minutes && current >= milestone.watch_minutes) {
         const id = milestone.id;
         hitIds = [...hitIds, id];
+        burstAt(milestones.indexOf(milestone) + 1);
         window.setTimeout(() => (hitIds = hitIds.filter((item) => item !== id)), 750);
       }
     }
@@ -87,12 +128,12 @@
   });
 </script>
 
-<div class="milestone-bar" class:at-start={fill < 12}>
+<div class="milestone-bar" class:at-start={fill < 12} class:firing={firing}>
   {#if milestones.length}
     <div class="bar-scroll">
       <div class="bar-inner" style={`min-width:${Math.max(680, (milestones.length + 1) * 140)}px`}>
-        <div class="ruler">
-          <i class="progress" style={`width:max(0px, calc(${fill}% - 32px))`}></i>
+        <div class="ruler" bind:this={ruler}>
+          <i class="progress" bind:this={progress} style={`width:${fill}%`}><b class="muzzle"></b></i>
           <svg class="cursor" style={`left:${fill}%`} viewBox="0 0 100 100" aria-hidden="true"><use href="#crosshairShape" /></svg>
         </div>
         {#each nodes as node, index (node.id)}
@@ -124,6 +165,7 @@
             <div class="lab">{node.min} {t('ХВ')}</div>
           </div>
         {/each}
+        <canvas class="bar-fx" bind:this={canvas} aria-hidden="true"></canvas>
       </div>
     </div>
   {/if}

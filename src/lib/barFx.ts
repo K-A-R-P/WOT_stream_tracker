@@ -1,0 +1,144 @@
+/** Ефекти шкали віх: гільзи, уламки цегли й іскри на canvas поверх шкали. */
+type Kind = 'c' | 'x' | 's';
+interface P {
+  x: number; y: number; vx: number; vy: number; g: number;
+  l: number; L: number; r: number; vr: number; s: number;
+  k: Kind; col?: string;
+}
+export interface BarFx {
+  setLive(on: boolean): void;
+  burst(x: number, y: number): void;
+  resize(): void;
+  destroy(): void;
+}
+
+const BRICK = ['#b5603a', '#8c4a31', '#6a3a28', '#a8573a'];
+const R = (a: number, b: number) => a + Math.random() * (b - a);
+
+export function createBarFx(canvas: HTMLCanvasElement, head: () => { x: number; y: number } | null): BarFx {
+  const g = canvas.getContext('2d')!;
+  let parts: P[] = [];
+  let live = false;
+  let raf = 0;
+  let last = 0;
+  let W = 0;
+  let H = 0;
+  const off = () => document.documentElement.classList.contains('no-anim');
+
+  const add = (o: Partial<P> & { x: number; y: number; l: number; k: Kind }) =>
+    parts.push({ vx: 0, vy: 0, g: 0, r: 0, vr: 0, s: 3, ...o, L: o.l } as P);
+  const each = (rate: number, d: number, f: () => void) => {
+    let k = rate * d;
+    while (k > 0) {
+      if (k >= 1 || Math.random() < k) f();
+      k -= 1;
+    }
+  };
+  const debris = (x: number, y: number, n: number, v: number) => {
+    for (let i = 0; i < n; i += 1) {
+      add({ x, y, vx: R(-v, v), vy: -R(1, v * 1.5), g: 0.25, r: R(0, 6), vr: R(-0.5, 0.5), s: R(2, 5), l: R(30, 60), k: 'x', col: BRICK[(Math.random() * 4) | 0] });
+    }
+  };
+  const casing = (x: number, y: number, vx: number, vy: number) =>
+    add({ x, y, vx, vy, g: 0.28, r: R(0, 6), vr: R(-0.4, 0.4), l: 52, k: 'c' });
+
+  function resize() {
+    const q = Math.min(2, window.devicePixelRatio || 1);
+    W = canvas.clientWidth;
+    H = canvas.clientHeight;
+    canvas.width = Math.max(1, W * q);
+    canvas.height = Math.max(1, H * q);
+    g.setTransform(q, 0, 0, q, 0, 0);
+  }
+
+  function emit(d: number) {
+    const h = head();
+    if (!h) return;
+    each(0.12, d, () => casing(h.x - 6, h.y - 4, -R(0.6, 2), -R(2.5, 4.5)));
+    each(1.6, d, () =>
+      add({ x: h.x, y: h.y + R(-3, 3), vx: R(-1.2, 3.2), vy: -R(1, 4), g: 0.25, r: R(0, 6), vr: R(-0.5, 0.5), s: R(1.5, 3.5), l: R(25, 50), k: 'x', col: BRICK[(Math.random() * 4) | 0] }),
+    );
+  }
+
+  function draw(p: P) {
+    const u = p.l / p.L;
+    g.globalCompositeOperation = p.k === 's' ? 'lighter' : 'source-over';
+    if (p.k === 's') {
+      g.strokeStyle = `hsla(${30 + u * 25},100%,${55 + u * 30}%,${u})`;
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(p.x, p.y);
+      g.lineTo(p.x - p.vx * 2.2, p.y - p.vy * 2.2);
+      g.stroke();
+      return;
+    }
+    g.save();
+    g.translate(p.x, p.y);
+    g.rotate(p.r);
+    if (p.k === 'c') {
+      g.fillStyle = `rgba(226,178,72,${Math.min(1, u * 2)})`;
+      g.fillRect(-1.6, -4.5, 3.2, 9);
+    } else {
+      g.globalAlpha = Math.min(1, u * 2);
+      g.fillStyle = p.col ?? '#8c4a31';
+      g.fillRect(-p.s, -p.s / 2, p.s * 2, p.s);
+    }
+    g.restore();
+  }
+
+  function tick(now: number) {
+    const d = Math.min(0.05, (now - last) / 1000) * 60;
+    last = now;
+    g.clearRect(0, 0, W, H);
+    if (off()) {
+      parts = [];
+    } else {
+      if (live) emit(d);
+      for (let i = parts.length - 1; i >= 0; i -= 1) {
+        const p = parts[i];
+        p.l -= d;
+        if (p.l <= 0) {
+          parts.splice(i, 1);
+          continue;
+        }
+        p.vy += p.g * d;
+        p.x += p.vx * d;
+        p.y += p.vy * d;
+        p.r += p.vr * d;
+        draw(p);
+      }
+    }
+    raf = live || parts.length ? requestAnimationFrame(tick) : 0;
+  }
+  function kick() {
+    if (raf || off()) return;
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+
+  resize();
+  return {
+    setLive(on) {
+      live = on;
+      if (on) kick();
+    },
+    burst(x, y) {
+      if (off()) return;
+      debris(x, y, 30, 4);
+      for (let i = 0; i < 10; i += 1) casing(x, y, R(-2.5, 2.5), -R(2, 5));
+      for (let i = 0; i < 20; i += 1) {
+        const a = R(0, 6.3);
+        const s = R(0.3, 1) * 5;
+        add({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, g: 0.2, l: R(18, 38), k: 's' });
+      }
+      kick();
+    },
+    resize,
+    destroy() {
+      live = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      parts = [];
+    },
+  };
+}

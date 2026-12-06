@@ -1140,8 +1140,8 @@
     <g id="tankMark" transform="translate(0,512) scale(0.1,-0.1)" fill="currentColor" stroke="none">
       <use href="#tankShape" />
     </g>
-    <g id="crosshairShape" fill="#ff8f6b">
-      <circle cx="50" cy="50" r="30" fill="none" stroke="#ff8f6b" stroke-width="8" />
+    <g id="crosshairShape" fill="#22d3ee">
+      <circle cx="50" cy="50" r="30" fill="none" stroke="#22d3ee" stroke-width="8" />
       <rect x="46" y="5" width="8" height="23" rx="4" />
       <rect x="46" y="72" width="8" height="23" rx="4" />
       <rect x="5" y="46" width="23" height="8" rx="4" />
@@ -1268,6 +1268,7 @@
             stream={heroStream}
             watched={effectiveMinutes(heroStream, now)}
             {tokenSrc}
+            live={heroIsLive}
           />
           {#if heroIsLive}
             <button class="cta" type="button" onclick={() => void openStream(heroStream!)}>
