@@ -21,7 +21,6 @@ export const DEFAULT_SETTINGS: Settings = {
   stream_url: DEFAULT_STREAM_URL,
   drops_url: 'https://www.twitch.tv/drops/inventory',
   referral_url: 'https://worldoftanks.eu/referral/08fa2cbbfeae48ff9ed4f114304cfcd3',
-  author_name: 'MeTkuu_apTaBog',
   hide_past_streams: false,
   minimize_to_tray: true,
   auto_open_stream: true,

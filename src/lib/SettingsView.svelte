@@ -29,8 +29,6 @@
   let dropsUrl = $state(snapshot.settings.drops_url);
   // svelte-ignore state_referenced_locally
   let referralUrl = $state(snapshot.settings.referral_url);
-  // svelte-ignore state_referenced_locally
-  let authorName = $state(snapshot.settings.author_name);
   let message = $state('');
   let busy = $state(false);
 
@@ -53,7 +51,6 @@
       await setSetting('stream_url', streamUrl.trim() || snapshot.settings.stream_url);
       await setSetting('drops_url', dropsUrl.trim() || snapshot.settings.drops_url);
       await setSetting('referral_url', referralUrl.trim() || snapshot.settings.referral_url);
-      await setSetting('author_name', authorName.trim() || snapshot.settings.author_name);
       await onchanged();
       message = 'Посилання збережено.';
     } catch (err) {
@@ -135,10 +132,6 @@
         <div class="field">
           <label for="settings-referral-url">Реферальне посилання</label>
           <input id="settings-referral-url" class="input" bind:value={referralUrl} />
-        </div>
-        <div class="field span-2">
-          <label for="settings-author">Ім’я автора</label>
-          <input id="settings-author" class="input" bind:value={authorName} />
         </div>
       </div>
       <div class="row" style="margin-top: 16px">

@@ -102,7 +102,6 @@ export interface Settings {
   stream_url: string;
   drops_url: string;
   referral_url: string;
-  author_name: string;
   hide_past_streams: boolean;
   minimize_to_tray: boolean;
   auto_open_stream: boolean;

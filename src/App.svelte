@@ -1209,7 +1209,6 @@
 
   {#if showThanks}
     <ThanksView
-      nickname={settings.author_name}
       onclose={() => (showThanks = false)}
       onrecruit={() => {
         showThanks = false;

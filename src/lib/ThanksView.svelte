@@ -4,18 +4,19 @@
   import { tooltip } from './tooltip';
 
   interface Props {
-    nickname: string;
     onclose: () => void;
     onrecruit: () => void;
   }
 
-  let { nickname, onclose, onrecruit }: Props = $props();
+  const NICK = 'MeTkuu_apTaBog';
+
+  let { onclose, onrecruit }: Props = $props();
   let copied = $state(false);
   let timer: number | undefined;
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(nickname);
+      await navigator.clipboard.writeText(NICK);
       copied = true;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => (copied = false), 1600);
@@ -31,13 +32,12 @@
     <p class="thanks-text">Ви можете подякувати автору, подарувавши трохи золота або ставши рекрутом.</p>
     <div class="thanks-nick">
       <img src="/token-icons/festive_token.png" alt="" />
-      <span>{nickname}</span>
+      <span>{NICK}</span>
       <button class="btn primary" type="button" onclick={() => void copy()} use:tooltip={'Скопіювати нік'}>
         <Icon name="copy" size={14} />
         {copied ? 'Скопійовано' : 'Скопіювати'}
       </button>
     </div>
-    <p class="thanks-note">Нік зберігається в налаштуваннях</p>
   </div>
 
   {#snippet footer()}

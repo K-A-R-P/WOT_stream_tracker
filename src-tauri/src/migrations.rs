@@ -64,5 +64,11 @@ pub fn all() -> Vec<Migration> {
             sql: include_str!("../migrations/010_restore_icon_label_name.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 11,
+            description: "remove author name from settings",
+            sql: include_str!("../migrations/011_remove_author_name.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
