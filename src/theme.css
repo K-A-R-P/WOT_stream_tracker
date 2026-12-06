@@ -101,8 +101,8 @@ h1 { margin: 12px 0 2px; font-size: 42px; font-weight: 700; line-height: 1; lett
 .upcoming-track .up { flex: 0 0 calc((var(--view-w) - 14px) / 2); }
 .film-track .shot { flex: 0 0 calc((var(--view-w) - 10px) / 2); }
 .up { position: relative; padding: 9px 0 0 30px; border-top: 1px solid rgba(255,255,255,.14); }
-.up-index { position: absolute; left: 0; top: 8px; width: 20px; height: 17px; display: grid; place-items: center; color: #ffb08f; background: rgba(255,107,61,.18); border: 1px solid rgba(255,107,61,.5); font: 800 9px var(--display); letter-spacing: .04em; }
-.up-index::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 34px; background: linear-gradient(180deg, rgba(255,107,61,.45), transparent); }
+.up-index { position: absolute; left: 0; top: 8px; width: 20px; height: 18px; display: block; text-align: center; line-height: 18px; color: #ffb08f; background: rgba(255,107,61,.18); border: 1px solid rgba(255,107,61,.5); font: 800 9px/18px var(--display); letter-spacing: .04em; }
+.up-index::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 58px; background: linear-gradient(180deg, rgba(255,107,61,.45), transparent); }
 .up-top { display: flex; justify-content: space-between; align-items: baseline; }
 .up-date { font-family: "Segoe UI", sans-serif; font-size: 13px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
 .up-start { flex: 0 0 auto; text-align: right; color: #fff; font: 700 22px/1 var(--font-display); letter-spacing: .04em; font-variant-numeric: tabular-nums; text-shadow: 2px 2px 0 rgba(255,107,61,.55); }
