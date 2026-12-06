@@ -715,15 +715,23 @@
         ) {
           const source = await streamSource(stream, stream.custom_url || current.settings.stream_url);
           if (source) {
-            const resolved = await resolveLinkTarget(source);
-            if (resolved) {
-              activeSources[stream.id] = {
-                url: resolved,
-                checkedAt: stamp,
-                switchedAt: 0,
-                switches: 0,
-              };
-            }
+            // Показуємо адресу одразу, а уточнення живого стрима з каталогу — у фоновому запиті.
+            activeSources[stream.id] = {
+              url: source,
+              checkedAt: stamp,
+              switchedAt: 0,
+              switches: 0,
+            };
+            void resolveLinkTarget(source).then((resolved) => {
+              if (resolved && activeSources[stream.id]?.url === source) {
+                activeSources[stream.id] = {
+                  url: resolved,
+                  checkedAt: stamp,
+                  switchedAt: 0,
+                  switches: 0,
+                };
+              }
+            });
           }
         }
 
