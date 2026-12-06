@@ -82,7 +82,7 @@
     switchedAt: number;
     switches: number;
   }
-  const activeSources = new Map<number, ActiveSource>();
+  let activeSources = $state<Record<number, ActiveSource>>({});
   const SOURCE_CHECK_MS = 30_000;
   const SWITCH_COOLDOWN_MS = 60_000;
   const MAX_SWITCHES = 4;
@@ -136,6 +136,8 @@
     return hero && liveStreams.some((stream) => stream.id === hero.id) ? hero : null;
   });
   const heroIsLive = $derived(!!liveStream && liveStream.id === heroStream?.id);
+  const heroSource = $derived(heroStream ? activeSources[heroStream.id]?.url ?? null : null);
+  const heroSourceLabel = $derived(heroSource ? displayUrl(heroSource) : '');
   const upcomingPool = $derived(
     futureStreams.filter((stream) => stream.id !== heroStream?.id),
   );
@@ -481,6 +483,16 @@
     }
   }
 
+  // Адреса без схеми — компактний вигляд для hero.
+  function displayUrl(url: string): string {
+    try {
+      const parsed = new URL(url);
+      return `${parsed.host}${parsed.pathname.replace(/\/$/, '')}${parsed.search}`;
+    } catch {
+      return url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+    }
+  }
+
   // Повертає фактично відкриту адресу (каталог Drops замінюється на живий стрим).
   async function openLink(url: string | null | undefined, streamId: number | null = null): Promise<string | null> {
     if (!url) return null;
@@ -631,7 +643,7 @@
     start: number,
     finish: number,
   ): Promise<boolean> {
-    const active = activeSources.get(stream.id);
+    const active = activeSources[stream.id];
     if (!active || !current.settings.auto_open_stream || viewingStreamId !== stream.id) return false;
     if (stamp < start || stamp >= finish) return false;
     if (stamp - active.checkedAt < SOURCE_CHECK_MS) return false;
@@ -651,12 +663,12 @@
 
     const opened = await openLink(next, stream.id);
     if (!opened) return false;
-    activeSources.set(stream.id, {
+    activeSources[stream.id] = {
       url: opened,
       checkedAt: stamp,
       switchedAt: stamp,
       switches: active.switches + 1,
-    });
+    };
     participantCache.delete(stream.id);
     pushToast(
       participantUrls(stream).length
@@ -694,6 +706,27 @@
           current.events.some((event) => event.stream_id === stream.id && event.kind === kind);
         const unclaimed = unclaimedRewards(stream, current);
 
+        // Після перезапуску відновлюємо адресу вже відкритого стрима для підпису в hero.
+        if (
+          hasEvent('opened') &&
+          !activeSources[stream.id] &&
+          stamp >= start &&
+          stamp < finish
+        ) {
+          const source = await streamSource(stream, stream.custom_url || current.settings.stream_url);
+          if (source) {
+            const resolved = await resolveLinkTarget(source);
+            if (resolved) {
+              activeSources[stream.id] = {
+                url: resolved,
+                checkedAt: stamp,
+                switchedAt: 0,
+                switches: 0,
+              };
+            }
+          }
+        }
+
         if (
           current.settings.auto_open_stream &&
           !hasEvent('opened') &&
@@ -705,12 +738,12 @@
           if (source) {
             const opened = await openLink(source, stream.id);
             if (opened) {
-              activeSources.set(stream.id, {
+              activeSources[stream.id] = {
                 url: opened,
                 checkedAt: stamp,
                 switchedAt: 0,
                 switches: 0,
-              });
+              };
               await recordEvent(stream.id, 'opened');
               current.events.push({ stream_id: stream.id, kind: 'opened' });
               changed = true;
@@ -736,12 +769,12 @@
           if (source) {
             const opened = await openLink(source, stream.id);
             if (opened) {
-              activeSources.set(stream.id, {
+              activeSources[stream.id] = {
                 url: opened,
                 checkedAt: stamp,
                 switchedAt: 0,
                 switches: 0,
-              });
+              };
               await recordDailyOpen(stream.id, today);
               current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
               changed = true;
@@ -768,12 +801,12 @@
             if (source) {
               const opened = await openLink(source, stream.id);
               if (opened) {
-                activeSources.set(stream.id, {
+                activeSources[stream.id] = {
                   url: opened,
                   checkedAt: stamp,
                   switchedAt: 0,
                   switches: 0,
-                });
+                };
                 await recordDailyOpen(stream.id, today);
                 current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
                 changed = true;
@@ -860,7 +893,15 @@
   }
 
   async function openStream(stream: StreamRow) {
-    await openLink(stream.custom_url || settings.stream_url, stream.id);
+    const opened = await openLink(stream.custom_url || settings.stream_url, stream.id);
+    if (opened) {
+      activeSources[stream.id] = {
+        url: opened,
+        checkedAt: Date.now(),
+        switchedAt: 0,
+        switches: 0,
+      };
+    }
   }
 
   function openNewStream() {
@@ -1151,6 +1192,11 @@
       {#if heroIsLive}
         <div class="stage-glow"></div>
         <div class="rec"><i></i>REC <span>{recCode}</span></div>
+      {/if}
+      {#if heroIsLive && heroSourceLabel}
+        <div class="opened-source" use:tooltip={heroSource ?? ''}>
+          Відкрито <b>{heroSourceLabel}</b>
+        </div>
       {/if}
       <div>
         <div class="kicker">
