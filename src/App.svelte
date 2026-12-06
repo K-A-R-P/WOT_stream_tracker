@@ -1066,6 +1066,7 @@
             >
               {#each upcomingTrack as stream, index (index)}
                 <div class="up" style={`--i:${index % 6}`}>
+                  <span class="up-index" aria-hidden="true">{String((index % upcomingCount) + 1).padStart(2, '0')}</span>
                   <div class="up-top">
                     <span class="up-date">
                       {formatDate(stream.starts_at)}

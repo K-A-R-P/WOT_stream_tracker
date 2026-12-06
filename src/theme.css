@@ -100,12 +100,19 @@ h1 { margin: 12px 0 2px; font-size: 42px; font-weight: 700; line-height: 1; lett
 .no-transition { transition: none !important; }
 .upcoming-track .up { flex: 0 0 calc((var(--view-w) - 14px) / 2); }
 .film-track .shot { flex: 0 0 calc((var(--view-w) - 10px) / 2); }
-.up { padding: 9px 0 0; border-top: 1px solid rgba(255,255,255,.14); border-left: 3px solid #ff6b3d; padding-left: 10px; }
+.up { position: relative; padding: 9px 0 0 30px; border-top: 1px solid rgba(255,255,255,.14); }
+.up-index { position: absolute; left: 0; top: 8px; width: 20px; height: 17px; display: grid; place-items: center; color: #ffb08f; background: rgba(255,107,61,.18); border: 1px solid rgba(255,107,61,.5); font: 800 9px var(--display); letter-spacing: .04em; }
+.up-index::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 34px; background: linear-gradient(180deg, rgba(255,107,61,.45), transparent); }
 .up-top { display: flex; justify-content: space-between; align-items: baseline; }
 .up-date { font-family: "Segoe UI", sans-serif; font-size: 13px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
 .up-start { width: 102px; text-align: right; color: #e8b84b; font: 800 13px "Segoe UI", sans-serif; letter-spacing: .18em; }
-.up .badges { margin-top: 8px; flex-direction: row; align-items: center; gap: 7px; }
-.up .badge-extra { width: auto; min-width: 0; max-width: 100%; }
+.up .badges { margin-top: 8px; flex-direction: row; align-items: center; gap: 6px; }
+.up .badge { height: 26px; padding: 0 8px; font-size: 12px; }
+.up .badge-time,
+.up .badge-mile-time { width: auto; min-width: 72px; font-variant-numeric: tabular-nums; }
+.up .badge-token { min-width: 60px; }
+.up .badge-extra { width: auto; min-width: 0; max-width: 100%; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.up .badge-extra span { overflow: hidden; text-overflow: ellipsis; }
 .badge-group { display: flex; align-items: center; gap: 9px; }
 .up-extra { margin-top: 7px; display: flex; align-items: center; gap: 9px; }
 .add { margin-top: 10px; background: none; border: 0; border-bottom: 1px solid rgba(232,184,75,.42); color: rgba(243,245,248,.72); padding: 0 0 4px; font-family: "Segoe UI", sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
