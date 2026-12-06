@@ -1155,16 +1155,16 @@
           <button
             type="button"
             disabled={rewardCount < 2}
-            onclick={() => advanceRewards(-1)}
-          >← Початок</button>
+            onclick={() => advanceRewards(1)}
+          >← Далі</button>
           <b>
             {String(rewardCount ? (rewardStep % rewardCount) + 1 : 0).padStart(2, '0')} / {String(rewardCount).padStart(2, '0')}
           </b>
           <button
             type="button"
             disabled={rewardCount < 2}
-            onclick={() => advanceRewards(1)}
-          >Кінець →</button>
+            onclick={() => advanceRewards(-1)}
+          >Назад →</button>
         </div>
       </div>
     </div>
