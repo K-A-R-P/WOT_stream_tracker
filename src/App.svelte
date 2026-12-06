@@ -74,6 +74,18 @@
   let pulseTimers: number[] = [];
   const knownTotals = new Map<number, number>();
   const participantCache = new Map<number, { at: number; url: string | null }>();
+
+  // Поточне джерело кожного автоматично відкритого стрима — для автопереключення.
+  interface ActiveSource {
+    url: string;
+    checkedAt: number;
+    switchedAt: number;
+    switches: number;
+  }
+  const activeSources = new Map<number, ActiveSource>();
+  const SOURCE_CHECK_MS = 30_000;
+  const SWITCH_COOLDOWN_MS = 60_000;
+  const MAX_SWITCHES = 4;
   let processing = false;
   let viewingStreamId = $state<number | null>(null);
   let toastSeq = 0;
@@ -469,8 +481,9 @@
     }
   }
 
-  async function openLink(url: string | null | undefined, streamId: number | null = null) {
-    if (!url) return;
+  // Повертає фактично відкриту адресу (каталог Drops замінюється на живий стрим).
+  async function openLink(url: string | null | undefined, streamId: number | null = null): Promise<string | null> {
+    if (!url) return null;
     let target = url;
 
     const dropsUrl = dropsDirectoryUrl(url);
@@ -494,8 +507,21 @@
         viewingStreamId = streamId;
         await startViewingSession(streamId);
       }
+      return target;
     } catch (err) {
       pushToast(err instanceof Error ? err.message : String(err), 'error');
+      return null;
+    }
+  }
+
+  // Адреса, яку відкрив би openLink, але без самого відкриття.
+  async function resolveLinkTarget(url: string): Promise<string | null> {
+    const dropsUrl = dropsDirectoryUrl(url);
+    if (!dropsUrl) return url;
+    try {
+      return (await api.resolveDropsStream()) ?? dropsUrl;
+    } catch {
+      return dropsUrl;
     }
   }
 
@@ -537,6 +563,110 @@
     }
   }
 
+  function participantUrls(stream: StreamRow): string[] {
+    return (stream.participant_urls ?? '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+  }
+
+  async function onlineStatuses(urls: string[]): Promise<Map<string, boolean>> {
+    try {
+      const statuses = await api.checkParticipants(urls);
+      return new Map(statuses.map((item) => [item.url, item.online]));
+    } catch {
+      return new Map();
+    }
+  }
+
+  // Чи потрібно переключитися з поточного джерела.
+  async function sourceIsStale(url: string): Promise<boolean> {
+    if (dropsDirectoryUrl(url)) {
+      // Коли каталог був порожнім, пізніше в ньому може з'явитися живий стрим.
+      try {
+        return Boolean(await api.resolveDropsStream());
+      } catch {
+        return false;
+      }
+    }
+    try {
+      const statuses = await api.checkParticipants([url]);
+      // Якщо Twitch не відповів — вважаємо джерело живим, щоб не відкривати зайві вкладки.
+      return statuses.some((item) => item.url === url && !item.online);
+    } catch {
+      return false;
+    }
+  }
+
+  async function nextSource(
+    stream: StreamRow,
+    fallback: string,
+    exclude: string,
+  ): Promise<string | null> {
+    const urls = participantUrls(stream);
+    if (urls.length) {
+      const statuses = await onlineStatuses(urls);
+      return urls.find((url) => url !== exclude && statuses.get(url)) ?? null;
+    }
+    if (dropsDirectoryUrl(exclude)) {
+      try {
+        return (await api.resolveDropsStream()) ?? null;
+      } catch {
+        return null;
+      }
+    }
+    for (const candidate of [stream.custom_url, fallback]) {
+      if (!candidate || candidate === exclude) continue;
+      const target = await resolveLinkTarget(candidate);
+      if (target && target !== exclude) return target;
+    }
+    return null;
+  }
+
+  // Якщо відкритий учасник/стрим вийшов з ефіру — відкриваємо наступного онлайн.
+  async function checkAutoSwitch(
+    stream: StreamRow,
+    current: Snapshot,
+    stamp: number,
+    start: number,
+    finish: number,
+  ): Promise<boolean> {
+    const active = activeSources.get(stream.id);
+    if (!active || !current.settings.auto_open_stream || viewingStreamId !== stream.id) return false;
+    if (stamp < start || stamp >= finish) return false;
+    if (stamp - active.checkedAt < SOURCE_CHECK_MS) return false;
+    active.checkedAt = stamp;
+
+    if (!(await sourceIsStale(active.url))) return false;
+    if (active.switches >= MAX_SWITCHES || stamp - active.switchedAt < SWITCH_COOLDOWN_MS) {
+      return false;
+    }
+
+    const next = await nextSource(
+      stream,
+      stream.custom_url || current.settings.stream_url,
+      active.url,
+    );
+    if (!next || next === active.url) return false;
+
+    const opened = await openLink(next, stream.id);
+    if (!opened) return false;
+    activeSources.set(stream.id, {
+      url: opened,
+      checkedAt: stamp,
+      switchedAt: stamp,
+      switches: active.switches + 1,
+    });
+    participantCache.delete(stream.id);
+    pushToast(
+      participantUrls(stream).length
+        ? 'Учасник вийшов з ефіру — відкрито наступного.'
+        : 'Стрим вийшов з ефіру — відкрито наступного.',
+      'warn',
+    );
+    return true;
+  }
+
   async function processSchedule() {
     const current = snapshot;
     if (!current || processing) return;
@@ -573,12 +703,20 @@
         ) {
           const source = await streamSource(stream, stream.custom_url || current.settings.stream_url);
           if (source) {
-            await recordEvent(stream.id, 'opened');
-            current.events.push({ stream_id: stream.id, kind: 'opened' });
-            changed = true;
-            await openLink(source, stream.id);
-            await play('start', current.settings.play_event_sounds);
-            pushToast('Стрим розпочався. Посилання відкрито у браузері.', 'warn');
+            const opened = await openLink(source, stream.id);
+            if (opened) {
+              activeSources.set(stream.id, {
+                url: opened,
+                checkedAt: stamp,
+                switchedAt: 0,
+                switches: 0,
+              });
+              await recordEvent(stream.id, 'opened');
+              current.events.push({ stream_id: stream.id, kind: 'opened' });
+              changed = true;
+              await play('start', current.settings.play_event_sounds);
+              pushToast('Стрим розпочався. Посилання відкрито у браузері.', 'warn');
+            }
           }
         }
 
@@ -596,12 +734,20 @@
         ) {
           const source = await streamSource(stream, stream.custom_url || current.settings.stream_url);
           if (source) {
-            await recordDailyOpen(stream.id, today);
-            current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
-            changed = true;
-            await openLink(source, stream.id);
-            await play('start', current.settings.play_event_sounds);
-            pushToast('Стрим ще триває — відкрито повторно.', 'warn');
+            const opened = await openLink(source, stream.id);
+            if (opened) {
+              activeSources.set(stream.id, {
+                url: opened,
+                checkedAt: stamp,
+                switchedAt: 0,
+                switches: 0,
+              });
+              await recordDailyOpen(stream.id, today);
+              current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
+              changed = true;
+              await play('start', current.settings.play_event_sounds);
+              pushToast('Стрим ще триває — відкрито повторно.', 'warn');
+            }
           }
         }
 
@@ -620,14 +766,25 @@
           if (target && neededMinutes > 0 && remainingMinutes >= neededMinutes) {
             const source = await streamSource(stream, stream.custom_url || current.settings.stream_url);
             if (source) {
-              await recordDailyOpen(stream.id, today);
-              current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
-              changed = true;
-              await openLink(source, stream.id);
-              pushToast('Стрим відновлено для отримання нагород.', 'warn');
+              const opened = await openLink(source, stream.id);
+              if (opened) {
+                activeSources.set(stream.id, {
+                  url: opened,
+                  checkedAt: stamp,
+                  switchedAt: 0,
+                  switches: 0,
+                });
+                await recordDailyOpen(stream.id, today);
+                current.dailyOpenEvents.push({ stream_id: stream.id, day: today });
+                changed = true;
+                pushToast('Стрим відновлено для отримання нагород.', 'warn');
+              }
             }
           }
         }
+
+        // Поточне джерело могло завершитися раніше вікна стриму — переключаємося на онлайн.
+        await checkAutoSwitch(stream, current, stamp, start, finish);
 
         if (
           current.settings.auto_mark_watched &&
