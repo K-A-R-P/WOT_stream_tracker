@@ -105,13 +105,13 @@ h1 { margin: 12px 0 2px; font-size: 42px; font-weight: 700; line-height: 1; lett
 .up-index::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 34px; background: linear-gradient(180deg, rgba(255,107,61,.45), transparent); }
 .up-top { display: flex; justify-content: space-between; align-items: baseline; }
 .up-date { font-family: "Segoe UI", sans-serif; font-size: 13px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
-.up-start { width: 102px; text-align: right; color: #e8b84b; font: 800 13px "Segoe UI", sans-serif; letter-spacing: .18em; }
+.up-start { flex: 0 0 auto; text-align: right; color: #fff; font: 700 22px/1 var(--font-display); letter-spacing: .04em; font-variant-numeric: tabular-nums; text-shadow: 2px 2px 0 rgba(255,107,61,.55); }
 .up .badges { margin-top: 8px; flex-direction: row; align-items: center; gap: 6px; }
 .up .badge { height: 26px; padding: 0 8px; font-size: 12px; }
 .up .badge-time,
 .up .badge-mile-time { width: auto; min-width: 72px; font-variant-numeric: tabular-nums; }
 .up .badge-token { min-width: 60px; }
-.up .badge-extra { width: auto; min-width: 0; max-width: 100%; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.up .badge-extra { flex: 0 0 100%; width: auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .up .badge-extra span { overflow: hidden; text-overflow: ellipsis; }
 .badge-group { display: flex; align-items: center; gap: 9px; }
 .up-extra { margin-top: 7px; display: flex; align-items: center; gap: 9px; }
