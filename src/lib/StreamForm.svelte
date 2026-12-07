@@ -31,6 +31,13 @@
     token_type_id: number;
   };
 
+  const REWARD_ICONS = [
+    { src: '/reward-icons/dice.png', label: 'Гральні кубики' },
+    { src: '/reward-icons/crew-medals.png', label: 'Екіпаж і медалі' },
+    { src: '/reward-icons/focus-on-target.png', label: 'Фокус на цілі' },
+    { src: '/reward-icons/consumables.png', label: 'Розхідники' },
+  ];
+
   const firstTokenTypeId = () => Number(tokenTypes[0]?.id ?? 0);
 
   // svelte-ignore state_referenced_locally
@@ -71,6 +78,7 @@
         ],
   );
   let nextKey = $state(10_000);
+  let openIcon = $state<number | null>(null);
   let error = $state('');
   let saving = $state(false);
 
@@ -373,7 +381,34 @@
                 />
               </div>
             {:else}
-              <input class="input" bind:value={reward.name} placeholder={t('Наприклад, камуфляж')} aria-label={t('Нагорода')} />
+              <div class="reward-name-input">
+                <button
+                  class="reward-icon-btn"
+                  type="button"
+                  onclick={() => (openIcon = openIcon === reward.key ? null : reward.key)}
+                  use:tooltip={t('Вибрати іконку нагороди')}
+                >
+                  <img src={reward.icon || DEFAULT_REWARD_ICON} alt="" />
+                </button>
+                <input class="input" bind:value={reward.name} placeholder={t('Наприклад, камуфляж')} aria-label={t('Нагорода')} />
+                {#if openIcon === reward.key}
+                  <div class="reward-icon-menu">
+                    {#each REWARD_ICONS as icon (icon.src)}
+                      <button
+                        type="button"
+                        class:chosen={reward.icon === icon.src}
+                        onclick={() => {
+                          reward.icon = icon.src;
+                          openIcon = null;
+                        }}
+                      >
+                        <img src={icon.src} alt="" />
+                        <span>{t(icon.label)}</span>
+                      </button>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
             {/if}
             <button class="icon-btn small" type="button" onclick={() => removeReward(index)} use:tooltip={t('Видалити')}>
               <Icon name="trash" size={14} />
