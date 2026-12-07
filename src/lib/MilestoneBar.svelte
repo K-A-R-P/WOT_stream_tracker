@@ -134,7 +134,10 @@
       <div class="bar-inner" style={`min-width:${Math.max(680, (milestones.length + 1) * 140)}px`}>
         <div class="ruler" bind:this={ruler}>
           <i class="progress" bind:this={progress} style={`width:${fill}%`}><b class="muzzle"></b></i>
-          <svg class="cursor" style={`left:${fill}%`} viewBox="0 0 100 100" aria-hidden="true"><use href="#crosshairShape" /></svg>
+          <svg class="cursor" style={`left:${fill}%`} viewBox="0 0 100 100" aria-hidden="true">
+            <g class="aim-out"><circle cx="50" cy="50" r="30" /><path d="M50 9V24M50 76V91M9 50H24M76 50H91" /><circle class="dot" cx="50" cy="50" r="5" /></g>
+            <g class="aim"><circle cx="50" cy="50" r="30" /><path d="M50 9V24M50 76V91M9 50H24M76 50H91" /><circle class="dot" cx="50" cy="50" r="5" /></g>
+          </svg>
         </div>
         {#each nodes as node, index (node.id)}
           <div
