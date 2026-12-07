@@ -28,12 +28,12 @@
   let { stream, watched, tokenSrc, live = false }: Props = $props();
 
   let ruler = $state<HTMLElement>();
-  let barInner = $state<HTMLElement>();
   let progress = $state<HTMLElement>();
   let canvas = $state<HTMLCanvasElement>();
   let fx = $state.raw<BarFx>();
 
   let hitIds = $state<number[]>([]);
+  let chippedIds = $state<number[]>([]);
   // svelte-ignore state_referenced_locally
   let prevWatched = watched;
 
@@ -129,66 +129,12 @@
     const x = r.left - c.left + (r.width * index) / milestones.length;
     const y = r.top + r.height / 2 - c.top;
 
-    // Жетони — звичайний розрив; нагороди — комбо з вильотом і відколом кута.
-    if (node.gold) {
-      fx.burst(x, y);
-      return;
+    // Сам ефект іконки — у розмітці через hitIds, тут лише частинки на canvas.
+    if (node.gold) fx.burst(x, y);
+    else fx.combo(x, y);
+    if (!node.gold && !chippedIds.includes(node.id)) {
+      chippedIds = [...chippedIds, node.id];
     }
-    fx.combo(x, y);
-    if (
-      document.hidden ||
-      document.documentElement.classList.contains('no-anim') ||
-      !barInner ||
-      !node.icon
-    ) return;
-
-    const host = barInner;
-    const nodeEl = host.querySelectorAll<HTMLElement>('.node')[index];
-    const prize = nodeEl?.querySelector<HTMLElement>('.prize');
-    if (!prize) return;
-    const b = host.getBoundingClientRect();
-    const p = prize.getBoundingClientRect();
-    const dx = p.left + p.width / 2 - b.left - x;
-    const dy = p.top + p.height / 2 - b.top - y;
-
-    const fly = document.createElement('img');
-    fly.className = 'prize-fly';
-    fly.src = node.icon;
-    fly.style.left = `${x - 16}px`;
-    fly.style.top = `${y - 16}px`;
-    host.appendChild(fly);
-    fly.animate(
-      [
-        { transform: 'translate(0,0) scale(.4) rotate(0deg)', opacity: 0 },
-        { transform: `translate(${dx * 0.45}px,${dy - 30}px) scale(1.3) rotate(180deg)`, opacity: 1, offset: 0.5 },
-        { transform: `translate(${dx}px,${dy}px) scale(1) rotate(360deg)`, opacity: 1 },
-      ],
-      { duration: 700, easing: 'cubic-bezier(.3,.6,.4,1)' },
-    ).onfinish = () => {
-      fly.remove();
-      prize.classList.add('chipped');
-      const crack = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      crack.setAttribute('class', 'chip-crack');
-      crack.setAttribute('viewBox', '0 0 40 40');
-      crack.innerHTML = "<polyline points='22,0 25,4.6 29.4,3 32,9.4 37.2,11.4 40,18' fill='none' stroke='#4ec9a3' stroke-width='2' stroke-linejoin='round'/>";
-      prize.appendChild(crack);
-
-      const chip = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      chip.setAttribute('class', 'chip-corner');
-      chip.setAttribute('viewBox', '0 0 40 40');
-      chip.style.left = `${p.left - b.left}px`;
-      chip.style.top = `${p.top - b.top}px`;
-      chip.innerHTML = "<polygon points='22,0 40,0 40,18 37.2,11.4 32,9.4 29.4,3 25,4.6' fill='#0f2a26' stroke='#4ec9a3'/>";
-      host.appendChild(chip);
-      chip.animate(
-        [
-          { transform: 'none', opacity: 1 },
-          { transform: 'translate(16px,-30px) rotate(60deg)', offset: 0.35 },
-          { transform: 'translate(34px,34px) rotate(170deg)', opacity: 0 },
-        ],
-        { duration: 850, easing: 'cubic-bezier(.3,.1,.6,1)' },
-      ).onfinish = () => chip.remove();
-    };
   }
 
   $effect(() => {
@@ -199,7 +145,7 @@
         hitIds = [...hitIds, id];
         const index = milestones.indexOf(milestone) + 1;
         hitAt(index, nodes[index]);
-        window.setTimeout(() => (hitIds = hitIds.filter((item) => item !== id)), 750);
+        window.setTimeout(() => (hitIds = hitIds.filter((item) => item !== id)), 1200);
       }
     }
     prevWatched = current;
@@ -209,13 +155,9 @@
 <div class="milestone-bar" class:at-start={fill < 12} class:firing={firing}>
   {#if milestones.length}
     <div class="bar-scroll">
-      <div class="bar-inner" bind:this={barInner} style={`min-width:${Math.max(680, (milestones.length + 1) * 140)}px`}>
+      <div class="bar-inner" style={`min-width:${Math.max(680, (milestones.length + 1) * 140)}px`}>
         <div class="ruler" bind:this={ruler}>
           <i class="progress" bind:this={progress} style={`width:${fill}%`}><b class="muzzle"></b></i>
-          <svg class="cursor" style={`left:${fill}%`} viewBox="0 0 100 100" aria-hidden="true">
-            <g class="aim-out"><circle cx="50" cy="50" r="30" /><path d="M50 9V24M50 76V91M9 50H24M76 50H91" /><circle class="dot" cx="50" cy="50" r="5" /></g>
-            <g class="aim"><circle cx="50" cy="50" r="30" /><path d="M50 9V24M50 76V91M9 50H24M76 50H91" /><circle class="dot" cx="50" cy="50" r="5" /></g>
-          </svg>
         </div>
         {#each nodes as node, index (node.id)}
           <div
@@ -229,9 +171,26 @@
           >
             <div class="prize-slot">
               {#if !node.start}
-                <span class="prize" class:gold={node.gold} role="img" aria-label={node.label}>
+                <span
+                  class="prize"
+                  class:gold={node.gold}
+                  class:chipped={chippedIds.includes(node.id)}
+                  role="img"
+                  aria-label={node.label}
+                >
                   {#if node.icon}<img src={node.icon} alt="" />{/if}
+                  {#if chippedIds.includes(node.id)}
+                    <svg class="chip-crack" viewBox="0 0 40 40" aria-hidden="true">
+                      <polyline points="22,0 25,4.6 29.4,3 32,9.4 37.2,11.4 40,18" fill="none" stroke="#4ec9a3" stroke-width="2" stroke-linejoin="round" />
+                    </svg>
+                  {/if}
                 </span>
+                {#if hitIds.includes(node.id) && !node.gold && node.icon}
+                  <img class="prize-fly" src={node.icon} alt="" />
+                  <svg class="chip-corner" viewBox="0 0 40 40" aria-hidden="true">
+                    <polygon points="22,0 40,0 40,18 37.2,11.4 32,9.4 29.4,3 25,4.6" fill="#0f2a26" stroke="#4ec9a3" />
+                  </svg>
+                {/if}
               {/if}
             </div>
             {#if node.start}
@@ -245,6 +204,12 @@
             <div class="lab">{node.min} {t('ХВ')}</div>
           </div>
         {/each}
+        <div class="cursor-track">
+          <svg class="cursor" style={`left:${fill}%`} viewBox="0 0 100 100" aria-hidden="true">
+            <g class="aim-out"><circle cx="50" cy="50" r="30" /><path d="M50 9V24M50 76V91M9 50H24M76 50H91" /><circle class="dot" cx="50" cy="50" r="5" /></g>
+            <g class="aim"><circle cx="50" cy="50" r="30" /><path d="M50 9V24M50 76V91M9 50H24M76 50H91" /><circle class="dot" cx="50" cy="50" r="5" /></g>
+          </svg>
+        </div>
         <canvas class="bar-fx" bind:this={canvas} aria-hidden="true"></canvas>
       </div>
     </div>
