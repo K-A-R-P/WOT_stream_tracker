@@ -3,7 +3,7 @@ type Kind = 'c' | 'x' | 's';
 interface P {
   x: number; y: number; vx: number; vy: number; g: number;
   l: number; L: number; r: number; vr: number; s: number;
-  k: Kind; col?: string;
+  k: Kind; col?: string; b?: number;
 }
 export interface BarFx {
   setLive(on: boolean): void;
@@ -18,6 +18,7 @@ export interface BarFx {
  */
 export const FX = {
   casingRate: 0.12, // гільзи з прицілу: 0.12 ≈ 7 шт/с
+  casingBounces: 2, // скільки разів гільза відскакує від дна шкали
   debrisRate: 1.6, // цегляна крихта з прицілу: 1.6 ≈ 100 шт/с
   burstDebris: 30, // уламків при влучанні в танк
   burstCasings: 10, // гільз при влучанні
@@ -35,6 +36,7 @@ export function createBarFx(canvas: HTMLCanvasElement, head: () => { x: number; 
   let last = 0;
   let W = 0;
   let H = 0;
+  let floor = 0;
   const off = () => document.documentElement.classList.contains('no-anim');
 
   const add = (o: Partial<P> & { x: number; y: number; l: number; k: Kind }) =>
@@ -52,12 +54,18 @@ export function createBarFx(canvas: HTMLCanvasElement, head: () => { x: number; 
     }
   };
   const casing = (x: number, y: number, vx: number, vy: number) =>
-    add({ x, y, vx, vy, g: 0.28, r: R(0, 6), vr: R(-0.4, 0.4), l: 52, k: 'c' });
+    add({ x, y, vx, vy, g: 0.28, r: R(0, 6), vr: R(-0.4, 0.4), l: 70, k: 'c' });
+  const dust = (x: number, y: number) => {
+    for (let i = 0; i < 3; i += 1) {
+      add({ x, y, vx: R(-0.8, 0.8), vy: -R(0.2, 1), g: 0.12, r: 0, vr: 0, s: R(1, 2), l: R(12, 24), k: 'x', col: '#8b7a68' });
+    }
+  };
 
   function resize() {
     const q = Math.min(2, window.devicePixelRatio || 1);
     W = canvas.clientWidth;
     H = canvas.clientHeight;
+    floor = H - 6;
     canvas.width = Math.max(1, W * q);
     canvas.height = Math.max(1, H * q);
     g.setTransform(q, 0, 0, q, 0, 0);
@@ -117,6 +125,18 @@ export function createBarFx(canvas: HTMLCanvasElement, head: () => { x: number; 
         p.x += p.vx * d;
         p.y += p.vy * d;
         p.r += p.vr * d;
+        if (p.k === 'c' && p.y > floor) {
+          p.y = floor;
+          if ((p.b ?? 0) < FX.casingBounces) {
+            p.vy = -Math.abs(p.vy) * 0.42;
+            p.vx *= 0.7;
+            p.b = (p.b ?? 0) + 1;
+            dust(p.x, p.y);
+          } else {
+            p.vy = 0;
+            p.vx *= 0.85;
+          }
+        }
         draw(p);
       }
     }

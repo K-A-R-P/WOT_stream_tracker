@@ -28,6 +28,13 @@
   0%, 100% { transform: scale(.9); opacity: .85; }
   50% { transform: scale(1.1); opacity: 1; }
 }
+/* Відкат прицілу синхронізований із частотою дульного спалаху (--muzzle-period). */
+.milestone-bar.firing .cursor g { animation: aimRecoil var(--muzzle-period, .14s) linear infinite; }
+@keyframes aimRecoil {
+  0% { transform: translate(-9px, 2px); }
+  22% { transform: translate(3px, -2px); }
+  55%, 100% { transform: translate(0, 0); }
+}
 
 .node { position: absolute; z-index: 1; top: 0; left: calc(84px + (100% - 168px) * var(--pos)); width: 150px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
 .prize-slot { height: 42px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; }
@@ -90,7 +97,8 @@
 .no-anim .node.next .dot,
 .no-anim .node.next .tank,
 .no-anim .node.hit .tank-mark,
-.no-anim .node.hit .tank-hole { animation: none; }
+.no-anim .node.hit .tank-hole,
+.no-anim .milestone-bar.firing .cursor g { animation: none; }
 
 @media (max-width: 920px) {
   .milestone-bar { margin-top: 16px; }
