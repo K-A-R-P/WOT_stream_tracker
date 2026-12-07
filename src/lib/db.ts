@@ -1,5 +1,6 @@
 import Database from '@tauri-apps/plugin-sql';
 import { DEFAULT_STREAM_URL, parseJson } from './format';
+import { rewardIconLabel } from './rewardIcons';
 import type {
   EventKind,
   RewardInput,
@@ -142,8 +143,10 @@ export async function saveStream(input: StreamInput): Promise<number> {
   // Усі жетони й нагороди — однакові віхи (stream_rewards) з власним часом перегляду.
   const milestones = input.rewards.flatMap((reward, index) => {
     const kind = reward.kind === 'tokens' ? 'tokens' : 'reward';
-    const name = kind === 'tokens' ? 'Жетони' : reward.name.trim();
-    if (!name) return [];
+    const name =
+      kind === 'tokens'
+        ? 'Жетони'
+        : reward.name.trim() || rewardIconLabel(reward.icon) || 'Нагорода';
     return [
       {
         id: reward.id,
