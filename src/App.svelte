@@ -1160,7 +1160,14 @@
 <div class="bars top titlebar" data-tauri-drag-region>
   <span class="tb-title" data-tauri-drag-region>WOT STREAM TRACKER</span>
   <div class="tb-btns">
-    <button type="button" aria-label={t('Свернуть')} onclick={() => void getCurrentWindow().minimize()}>
+    <button
+      type="button"
+      aria-label={t('Свернуть')}
+      onclick={() => {
+        document.documentElement.classList.add('tray-hidden');
+        void getCurrentWindow().hide();
+      }}
+    >
       <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.2" fill="none" /></svg>
     </button>
     <button type="button" aria-label={t('Развернуть')} onclick={() => void getCurrentWindow().toggleMaximize()}>

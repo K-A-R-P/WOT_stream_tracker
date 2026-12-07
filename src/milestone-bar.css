@@ -2,9 +2,9 @@
 .milestone-bar { margin-top: 14px; max-width: 100%; }
 
 .bar-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
-.bar-inner { position: relative; height: 124px; padding: 0 84px; }
+.bar-inner { --prize: 44px; position: relative; height: 108px; padding: 0 84px; }
 
-.ruler { position: absolute; z-index: 0; left: 84px; right: 84px; top: 76px; height: 12px; background: url(/bar/brick-0.svg) 0 0 / 96px 12px repeat-x; }
+.ruler { position: absolute; z-index: 0; left: 84px; right: 84px; top: 60px; height: 12px; background: url(/bar/brick-0.svg) 0 0 / 96px 12px repeat-x; }
 .ruler .progress { position: absolute; display: block; inset: 0 auto 0 0; width: 0; background: url(/bar/brick-1.svg) 0 0 / 96px 12px repeat-x; box-shadow: 0 0 10px rgba(255,150,60,.22); transition: width .6s cubic-bezier(.2,.8,.2,1); }
 /* Спалах пострілу на «голові» шкали — лише коли стрим в ефірі.
    Частота миготіння: --muzzle-period (більше = рідше), розмір: width/height нижче */
@@ -37,20 +37,33 @@
 }
 
 .node { position: absolute; z-index: 1; top: 0; left: calc(84px + (100% - 168px) * var(--pos)); width: 150px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
-.prize-slot { height: 54px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; }
-.prize-slot .prize { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; white-space: nowrap; filter: drop-shadow(0 3px 6px rgba(0,0,0,.65)); }
-.prize-slot img { height: 52px; width: auto; max-width: 86px; object-fit: contain; flex: 0 0 auto;
+.prize-slot { height: 46px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; }
+/* Нагорода — плашка однакового розміру: однакова «вага» іконок і читається на будь-якому фоні героя.
+   Розмір плашки: --prize на .bar-inner. Колір рамки/зв'язки = стан (сірий → золотий «наступна» → бірюзовий «взято»). */
+.prize-slot .prize { position: relative; display: grid; place-items: center; width: var(--prize); height: var(--prize); padding: 4px; color: rgba(255,255,255,.5);
+  background: rgba(8,11,16,.88); border: 1px solid rgba(255,255,255,.18); box-shadow: 0 6px 16px rgba(0,0,0,.45); transition: border-color .3s, background .3s, box-shadow .3s, color .3s; }
+.prize-slot .prize::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 7px; background: currentColor; opacity: .55; }
+.prize-slot img { width: 100%; height: 100%; object-fit: contain;
   filter: grayscale(var(--gray, 0)) brightness(var(--bright, 1)); transition: filter .5s ease, transform .3s ease; }
+.node.done .prize-slot .prize { color: #4ec9a3; border-color: rgba(78,201,163,.55); background: linear-gradient(rgba(78,201,163,.14), rgba(78,201,163,.14)), rgba(8,11,16,.88); }
+.node.next .prize-slot .prize { color: #e8b84b; border-color: rgba(232,184,75,.9); background: linear-gradient(rgba(232,184,75,.16), rgba(232,184,75,.16)), rgba(8,11,16,.88); box-shadow: 0 0 18px rgba(232,184,75,.3); }
 .prize-slot .prize.gold img { filter: grayscale(var(--gray-token, 0)) brightness(var(--bright-token, 1)); }
 .node.hit .prize img { animation: prizePop .45s ease-out; }
 @keyframes prizePop { 0% { transform: scale(1.12); filter: brightness(1.5) grayscale(0); } 100% { transform: scale(1); } }
 
+/* Комбо для нагород: виліт із пробоїни, відкол кута й короткий димок */
+.prize-slot .prize { position: relative; }
+.prize-fly, .chip-corner { position: absolute; z-index: 6; width: 32px; height: 32px; pointer-events: none; }
+.prize-fly { object-fit: contain; }
+.prize.chipped { clip-path: polygon(0 0, 22px 0, 25px 4.6px, 29.4px 3px, 32px 9.4px, 37.2px 11.4px, 40px 18px, 40px 100%, 0 100%); }
+.chip-crack { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
 .pt { position: absolute; top: 53px; left: 50%; transform: translateX(-50%); width: 26px; height: 26px; display: grid; place-items: center; }
 .dot { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.45); box-shadow: 0 0 0 3px rgba(5,7,10,.85); transition: .3s; }
-.tank-mark { position: absolute; top: 52px; left: calc(50% - 6px); transform: translateX(-50%); width: 58px; height: 58px; }
+.tank-mark { position: absolute; top: 37px; left: calc(50% - 6px); transform: translateX(-50%); width: 58px; height: 58px; }
 .tank { width: 100%; height: 100%; color: #75808b; opacity: 1; filter: drop-shadow(0 0 1px rgba(0,0,0,.9)) drop-shadow(0 0 2px rgba(0,0,0,.5)); transition: color .3s, opacity .3s, filter .3s; }
 .tank-hole { position: absolute; inset: 9px; width: 40px; height: 40px; display: none; overflow: visible; pointer-events: none; filter: drop-shadow(0 0 4px rgba(255,180,90,.5)); }
-.lab { position: absolute; top: 112px; left: 50%; transform: translateX(-50%); margin: 0; color: rgba(243,245,248,.5); font: 800 12px var(--font-display); letter-spacing: .1em; white-space: nowrap; transition: color .3s; }
+.lab { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); margin: 0; color: rgba(243,245,248,.5); font: 800 12px var(--font-display); letter-spacing: .1em; white-space: nowrap; transition: color .3s; }
 
 .node.done .dot { display: none; }
 .node.done .tank { color: #a98754; opacity: 1; filter: drop-shadow(0 0 8px rgba(255,190,80,.35)); }
