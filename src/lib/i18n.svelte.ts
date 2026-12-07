@@ -213,9 +213,9 @@ const EN: Record<string, string> = {
   'Після цього часу нагорода зникне': 'The reward disappears after this time',
   'Завантажити PNG нагороди': 'Upload reward PNG',
   'Вибрати іконку нагороди': 'Choose reward icon',
-  'Гральні кубики': 'Dice',
-  'Екіпаж і медалі': 'Crew and medals',
-  'Фокус на цілі': 'Focus on target',
+  'Містичний drops': 'Mystic Drops',
+  Досвід: 'Experience',
+  Настанови: 'Guidelines',
   Розхідники: 'Consumables',
   'Нагород поки немає.': 'No rewards yet.',
 

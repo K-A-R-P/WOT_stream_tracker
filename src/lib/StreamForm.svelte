@@ -32,9 +32,9 @@
   };
 
   const REWARD_ICONS = [
-    { src: '/reward-icons/dice.png', label: 'Гральні кубики' },
-    { src: '/reward-icons/crew-medals.png', label: 'Екіпаж і медалі' },
-    { src: '/reward-icons/focus-on-target.png', label: 'Фокус на цілі' },
+    { src: '/reward-icons/dice.png', label: 'Містичний drops' },
+    { src: '/reward-icons/crew-medals.png', label: 'Досвід' },
+    { src: '/reward-icons/focus-on-target.png', label: 'Настанови' },
     { src: '/reward-icons/consumables.png', label: 'Розхідники' },
   ];
 

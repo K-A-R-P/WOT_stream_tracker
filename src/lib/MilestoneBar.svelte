@@ -17,6 +17,7 @@
     min: number;
     label: string;
     icon: string;
+    amount: number;
     gold: boolean;
     done: boolean;
     next: boolean;
@@ -65,6 +66,7 @@
       min: 0,
       label: '',
       icon: '',
+      amount: 0,
       gold: false,
       done: watched > 0,
       next: false,
@@ -75,6 +77,7 @@
       min: reward.watch_minutes,
       label: reward.kind === 'tokens' ? `+${reward.amount} ${t('жетонів')}` : reward.name || t('Нагорода'),
       icon: reward.kind === 'tokens' ? tokenSrc(reward.token_type_id ?? 0) : reward.icon,
+      amount: reward.kind === 'tokens' ? reward.amount : 0,
       gold: reward.kind === 'tokens',
       done: watched >= reward.watch_minutes,
       next: reward === nextMilestone,
@@ -151,9 +154,9 @@
           >
             <div class="prize-slot">
               {#if !node.start}
-                <span class="prize">
+                <span class="prize" class:gold={node.gold} role="img" aria-label={node.label}>
+                  {#if node.gold}<b class="count">{node.amount}</b><span class="times">×</span>{/if}
                   {#if node.icon}<img src={node.icon} alt="" />{/if}
-                  {#if node.gold}<b>{node.label}</b>{:else}<span class="name">{node.label}</span>{/if}
                 </span>
               {/if}
             </div>
