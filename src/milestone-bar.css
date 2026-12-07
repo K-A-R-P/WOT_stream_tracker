@@ -6,8 +6,9 @@
 
 .ruler { position: absolute; z-index: 0; left: 84px; right: 84px; top: 60px; height: 12px; background: url(/bar/brick-0.svg) 0 0 / 96px 12px repeat-x; }
 .ruler .progress { position: absolute; display: block; inset: 0 auto 0 0; width: 0; background: url(/bar/brick-1.svg) 0 0 / 96px 12px repeat-x; box-shadow: 0 0 10px rgba(255,150,60,.22); transition: width .6s cubic-bezier(.2,.8,.2,1); }
-/* Спалах пострілу на «голові» шкали — лише коли стрим в ефірі */
-.muzzle { display: none; position: absolute; top: 50%; right: -23px; width: 46px; height: 46px; margin-top: -23px; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle, #fff, rgba(255,200,80,.85) 22%, transparent 62%); animation: muzzleFlash .14s steps(1) infinite; }
+/* Спалах пострілу на «голові» шкали — лише коли стрим в ефірі.
+   Частота миготіння: --muzzle-period (більше = рідше), розмір: width/height нижче */
+.muzzle { display: none; position: absolute; top: 50%; right: -23px; width: 46px; height: 46px; margin-top: -23px; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle, #fff, rgba(255,200,80,.85) 22%, transparent 62%); animation: muzzleFlash var(--muzzle-period, .14s) steps(1) infinite; }
 .milestone-bar.firing .muzzle { display: block; }
 @keyframes muzzleFlash {
   0% { opacity: 1; transform: scale(1); }

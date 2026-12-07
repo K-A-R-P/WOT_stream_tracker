@@ -12,6 +12,18 @@ export interface BarFx {
   destroy(): void;
 }
 
+/**
+ * Налаштування ефектів. Частоти — «на кадр при 60 к/с»: множ. на 60 дає штук за секунду
+ * (від частоти монітора не залежать). 0 — вимкнути.
+ */
+export const FX = {
+  casingRate: 0.12, // гільзи з прицілу: 0.12 ≈ 7 шт/с
+  debrisRate: 1.6, // цегляна крихта з прицілу: 1.6 ≈ 100 шт/с
+  burstDebris: 30, // уламків при влучанні в танк
+  burstCasings: 10, // гільз при влучанні
+  burstSparks: 20, // іскор при влучанні
+};
+
 const BRICK = ['#b5603a', '#8c4a31', '#6a3a28', '#a8573a'];
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -54,8 +66,8 @@ export function createBarFx(canvas: HTMLCanvasElement, head: () => { x: number; 
   function emit(d: number) {
     const h = head();
     if (!h) return;
-    each(0.12, d, () => casing(h.x - 6, h.y - 4, -R(0.6, 2), -R(2.5, 4.5)));
-    each(1.6, d, () =>
+    each(FX.casingRate, d, () => casing(h.x - 6, h.y - 4, -R(0.6, 2), -R(2.5, 4.5)));
+    each(FX.debrisRate, d, () =>
       add({ x: h.x, y: h.y + R(-3, 3), vx: R(-1.2, 3.2), vy: -R(1, 4), g: 0.25, r: R(0, 6), vr: R(-0.5, 0.5), s: R(1.5, 3.5), l: R(25, 50), k: 'x', col: BRICK[(Math.random() * 4) | 0] }),
     );
   }
@@ -124,9 +136,9 @@ export function createBarFx(canvas: HTMLCanvasElement, head: () => { x: number; 
     },
     burst(x, y) {
       if (off()) return;
-      debris(x, y, 30, 4);
-      for (let i = 0; i < 10; i += 1) casing(x, y, R(-2.5, 2.5), -R(2, 5));
-      for (let i = 0; i < 20; i += 1) {
+      debris(x, y, FX.burstDebris, 4);
+      for (let i = 0; i < FX.burstCasings; i += 1) casing(x, y, R(-2.5, 2.5), -R(2, 5));
+      for (let i = 0; i < FX.burstSparks; i += 1) {
         const a = R(0, 6.3);
         const s = R(0.3, 1) * 5;
         add({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, g: 0.2, l: R(18, 38), k: 's' });
