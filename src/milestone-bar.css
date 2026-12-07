@@ -39,7 +39,11 @@
 .node { position: absolute; z-index: 1; top: 0; left: calc(84px + (100% - 168px) * var(--pos)); width: 150px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
 .prize-slot { height: 54px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; }
 .prize-slot .prize { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; white-space: nowrap; filter: drop-shadow(0 3px 6px rgba(0,0,0,.65)); }
-.prize-slot img { height: 52px; width: auto; max-width: 86px; object-fit: contain; flex: 0 0 auto; }
+.prize-slot img { height: 52px; width: auto; max-width: 86px; object-fit: contain; flex: 0 0 auto;
+  filter: grayscale(var(--gray, 0)) brightness(var(--bright, 1)); transition: filter .5s ease, transform .3s ease; }
+.prize-slot .prize.gold img { filter: grayscale(var(--gray-token, 0)) brightness(var(--bright-token, 1)); }
+.node.hit .prize img { animation: prizePop .45s ease-out; }
+@keyframes prizePop { 0% { transform: scale(1.12); filter: brightness(1.5) grayscale(0); } 100% { transform: scale(1); } }
 
 .pt { position: absolute; top: 53px; left: 50%; transform: translateX(-50%); width: 26px; height: 26px; display: grid; place-items: center; }
 .dot { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.45); box-shadow: 0 0 0 3px rgba(5,7,10,.85); transition: .3s; }
@@ -86,6 +90,8 @@
 
 .no-anim .ruler .progress,
 .no-anim .prize-slot .prize,
+.no-anim .prize-slot img,
+.no-anim .node.hit .prize img,
 .no-anim .dot,
 .no-anim .lab { transition: none; }
 .no-anim .muzzle,

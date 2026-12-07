@@ -18,6 +18,7 @@
     label: string;
     icon: string;
     gold: boolean;
+    reveal: number;
     done: boolean;
     next: boolean;
     start: boolean;
@@ -66,20 +67,29 @@
       label: '',
       icon: '',
       gold: false,
+      reveal: 1,
       done: watched > 0,
       next: false,
       start: true,
     },
-    ...milestones.map((reward) => ({
-      id: reward.id,
-      min: reward.watch_minutes,
-      label: reward.kind === 'tokens' ? `+${reward.amount} ${t('жетонів')}` : reward.name || t('Нагорода'),
-      icon: reward.kind === 'tokens' ? tokenSrc(reward.token_type_id ?? 0) : reward.icon,
-      gold: reward.kind === 'tokens',
-      done: watched >= reward.watch_minutes,
-      next: reward === nextMilestone,
-      start: false,
-    })),
+    ...milestones.map((reward, index) => {
+      const min = reward.watch_minutes;
+      const prevMin = index > 0 ? milestones[index - 1].watch_minutes : 0;
+      return {
+        id: reward.id,
+        min,
+        label: reward.kind === 'tokens' ? `+${reward.amount} ${t('жетонів')}` : reward.name || t('Нагорода'),
+        icon: reward.kind === 'tokens' ? tokenSrc(reward.token_type_id ?? 0) : reward.icon,
+        gold: reward.kind === 'tokens',
+        reveal:
+          watched >= min
+            ? 1
+            : Math.max(0, Math.min(1, (watched - prevMin) / (min - prevMin || 1))),
+        done: watched >= min,
+        next: reward === nextMilestone,
+        start: false,
+      };
+    }),
   ]);
 
   // Уламки й гільзи на canvas: «голова» шкали береться з реальної ширини заливки.
@@ -146,7 +156,7 @@
             class:done={node.done}
             class:next={node.next}
             class:hit={hitIds.includes(node.id)}
-            style={`--pos:${index / milestones.length}`}
+            style={`--pos:${index / milestones.length}; --gray:${((1 - node.reveal) * 0.7).toFixed(3)}; --bright:${(0.72 + node.reveal * 0.28).toFixed(3)}; --gray-token:${((1 - node.reveal) * 0.28).toFixed(3)}; --bright-token:${(0.82 + node.reveal * 0.18).toFixed(3)}`}
             use:tooltip={node.start ? t('Початок стриму') : `${node.min} ${t('хв')} · ${node.label}`}
           >
             <div class="prize-slot">
