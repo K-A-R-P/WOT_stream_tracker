@@ -3,6 +3,7 @@
   import { t } from './i18n.svelte';
   import type { StreamReward, StreamRow } from './types';
   import { createBarFx, type BarFx } from './barFx';
+  import { rewardIconLabel } from './rewardIcons';
 
   interface Props {
     stream: StreamRow;
@@ -75,10 +76,13 @@
     ...milestones.map((reward, index) => {
       const min = reward.watch_minutes;
       const prevMin = index > 0 ? milestones[index - 1].watch_minutes : 0;
+      const iconLabel = rewardIconLabel(reward.icon);
       return {
         id: reward.id,
         min,
-        label: reward.kind === 'tokens' ? `+${reward.amount} ${t('жетонів')}` : reward.name || t('Нагорода'),
+        label: reward.kind === 'tokens'
+          ? `+${reward.amount} ${t('жетонів')}`
+          : reward.name?.trim() || (iconLabel ? t(iconLabel) : t('Нагорода')),
         icon: reward.kind === 'tokens' ? tokenSrc(reward.token_type_id ?? 0) : reward.icon,
         gold: reward.kind === 'tokens',
         reveal:

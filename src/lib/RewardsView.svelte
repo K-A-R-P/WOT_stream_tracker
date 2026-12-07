@@ -4,6 +4,7 @@
   import { rewardFlash } from './rewardFlash';
   import { t } from './i18n.svelte';
   import { pluralTokens } from './i18n.svelte';
+  import { rewardIconLabel } from './rewardIcons';
   import type { RewardRow, TokenType } from './types';
 
   interface Props {
@@ -13,6 +14,13 @@
   }
 
   let { rewards, types, onchanged }: Props = $props();
+
+  function rewardLabel(reward: RewardRow): string {
+    const name = reward.name?.trim();
+    if (name) return name;
+    const iconLabel = rewardIconLabel(reward.icon);
+    return iconLabel ? t(iconLabel) : t('Нагорода');
+  }
 
   let mode = $state<'overview' | 'edit'>('overview');
 </script>
@@ -36,7 +44,7 @@
           <div class="shot" class:unlocked={reward.unlocked} use:rewardFlash={{ id: reward.id, unlocked: reward.unlocked }}>
             <div class="sh-head">
               <img src={reward.token_icon} alt="" />
-              <span>{reward.name}</span>
+              <span>{rewardLabel(reward)}</span>
             </div>
             <div class="sh-img" style={`background-image: url("${reward.icon}")`}></div>
             <div class="sh-foot">

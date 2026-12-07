@@ -6,6 +6,7 @@
   import { api } from './api';
   import { DEFAULT_REWARD_ICON, DEFAULT_TOKEN_ICON } from './db';
   import { isHttpUrl, localInputNow } from './format';
+  import { REWARD_ICONS } from './rewardIcons';
   import type {
     ParticipantStatus,
     StreamInput,
@@ -30,13 +31,6 @@
     amount: number;
     token_type_id: number;
   };
-
-  const REWARD_ICONS = [
-    { src: '/reward-icons/dice.png', label: 'Містичний drops' },
-    { src: '/reward-icons/crew-medals.png', label: 'Досвід' },
-    { src: '/reward-icons/focus-on-target.png', label: 'Настанови' },
-    { src: '/reward-icons/consumables.png', label: 'Розхідники' },
-  ];
 
   const firstTokenTypeId = () => Number(tokenTypes[0]?.id ?? 0);
 
@@ -225,8 +219,9 @@
       error = t('Кожне посилання учасника має починатися з http:// або https://.');
       return;
     }
+    // Назва нагороди необов'язкова — у тултіпі тоді використовується підпис іконки.
     const valid = rewards.filter((reward) =>
-      reward.kind === 'tokens' ? Number(reward.amount) > 0 : Boolean(reward.name.trim()),
+      reward.kind === 'tokens' ? Number(reward.amount) > 0 : true,
     );
     if (valid.some((reward) => reward.kind === 'tokens' && !reward.token_type_id)) {
       error = t('Спочатку додайте тип жетона у налаштуваннях.');
