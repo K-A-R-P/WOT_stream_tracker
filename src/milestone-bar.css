@@ -39,8 +39,7 @@
 .node { position: absolute; z-index: 1; top: 0; left: calc(84px + (100% - 168px) * var(--pos)); width: 150px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
 .prize-slot { height: 54px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; }
 .prize-slot .prize { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; white-space: nowrap; filter: drop-shadow(0 3px 6px rgba(0,0,0,.65)); }
-.prize-slot img { width: 46px; height: 46px; object-fit: contain; flex: 0 0 auto; }
-.prize-slot .prize.gold img { width: 52px; height: 52px; }
+.prize-slot img { width: 52px; height: 52px; object-fit: contain; flex: 0 0 auto; }
 .prize-slot .count { color: #ffd76a; font: 800 38px/1 var(--font-display); letter-spacing: -.02em; text-shadow: 0 2px 0 rgba(0,0,0,.85), 0 0 16px rgba(255,190,80,.6); }
 .prize-slot .times { color: rgba(255,255,255,.6); font: 800 24px/1 var(--font-display); margin-right: 2px; }
 
