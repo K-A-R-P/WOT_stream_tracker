@@ -37,7 +37,8 @@ export function createBarFx(canvas: HTMLCanvasElement, head: () => { x: number; 
   let W = 0;
   let H = 0;
   let floor = 0;
-  const off = () => document.documentElement.classList.contains('no-anim');
+  let paused = document.hidden;
+  const off = () => paused || document.documentElement.classList.contains('no-anim');
 
   const add = (o: Partial<P> & { x: number; y: number; l: number; k: Kind }) =>
     parts.push({ vx: 0, vy: 0, g: 0, r: 0, vr: 0, s: 3, ...o, L: o.l } as P);
@@ -140,13 +141,26 @@ export function createBarFx(canvas: HTMLCanvasElement, head: () => { x: number; 
         draw(p);
       }
     }
-    raf = live || parts.length ? requestAnimationFrame(tick) : 0;
+    raf = !paused && (live || parts.length) ? requestAnimationFrame(tick) : 0;
   }
   function kick() {
     if (raf || off()) return;
     last = performance.now();
     raf = requestAnimationFrame(tick);
   }
+
+  const onVisibility = () => {
+    paused = document.hidden;
+    if (paused) {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      parts = [];
+      g.clearRect(0, 0, W, H);
+    } else {
+      kick();
+    }
+  };
+  document.addEventListener('visibilitychange', onVisibility);
 
   resize();
   return {
@@ -168,6 +182,7 @@ export function createBarFx(canvas: HTMLCanvasElement, head: () => { x: number; 
     resize,
     destroy() {
       live = false;
+      document.removeEventListener('visibilitychange', onVisibility);
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       parts = [];

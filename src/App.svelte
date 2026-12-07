@@ -972,15 +972,18 @@
       void processSchedule();
     }, 5000);
     const tokenTimer = window.setInterval(() => {
+      if (document.hidden) return;
       if (visibleTokenTypes.length > 1) {
         tokenIndex = (tokenIndex + 1) % visibleTokenTypes.length;
       }
     }, 3500);
     const streamTimer = window.setInterval(() => {
+      if (document.hidden) return;
       advanceUpcoming(1);
     }, 5000);
     const rewardTimer = window.setInterval(() => {
-      if (!rewardPaused) advanceRewards(1);
+      if (document.hidden || rewardPaused) return;
+      advanceRewards(1);
     }, 6000);
 
     void listen<string>('navigate', (event) => {
@@ -994,10 +997,13 @@
       });
 
     const wakeHandler = () => {
-      void processSchedule();
+      // У треї декоративні анімації не працюють — економими процесор.
+      document.documentElement.classList.toggle('tray-hidden', document.hidden);
+      if (!document.hidden) void processSchedule();
     };
     document.addEventListener('visibilitychange', wakeHandler);
     window.addEventListener('focus', wakeHandler);
+    document.documentElement.classList.toggle('tray-hidden', document.hidden);
 
     let parallaxRaf = 0;
     const parallaxHandler = (event: PointerEvent) => {
