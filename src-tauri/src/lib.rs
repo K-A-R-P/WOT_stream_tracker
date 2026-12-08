@@ -66,6 +66,7 @@ pub fn run() {
             commands::open_url,
             commands::resolve_drops_stream,
             commands::play_sound,
+            commands::notify_rich,
             commands::open_sounds_dir,
         ])
         .build(tauri::generate_context!())

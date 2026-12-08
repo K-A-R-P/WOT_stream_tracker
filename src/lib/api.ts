@@ -40,4 +40,13 @@ export const api = {
       await sendNotification({ title, body });
     }
   },
+  notifyRich: async (title: string, body: string, image: string, subtitle?: string) => {
+    let granted = await isPermissionGranted();
+    if (!granted) {
+      granted = (await requestPermission()) === 'granted';
+    }
+    if (granted) {
+      await invoke<void>('notify_rich', { title, body, image, subtitle: subtitle ?? null, soundName: null });
+    }
+  },
 };

@@ -263,6 +263,52 @@ pub async fn check_participants_online(
     Ok(result)
 }
 
+/// Системне сповіщення з великою картинкою (Windows toast hero image).
+/// `image` — PNG у data URL (`data:image/png;base64,...`).
+#[tauri::command]
+pub fn notify_rich(
+    app: AppHandle,
+    title: String,
+    body: String,
+    subtitle: Option<String>,
+    image: String,
+    sound_name: Option<String>,
+) -> Result<(), String> {
+    use base64::Engine;
+    use notify_rust::Notification as OsNotification;
+
+    let encoded = image
+        .strip_prefix("data:image/png;base64,")
+        .ok_or("некоректна картинка сповіщення")?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded)
+        .map_err(|e| format!("не вдалося декодувати картинку: {e}"))?;
+
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("не вдалося отримати папку даних: {e}"))?
+        .join("notifications");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("не вдалося створити папку: {e}"))?;
+    let path = dir.join(format!("reward-{}.png", std::process::id()));
+    std::fs::write(&path, &bytes).map_err(|e| format!("не вдалося зберегти картинку: {e}"))?;
+
+    let mut notice = OsNotification::new();
+    notice
+        .summary(&title)
+        .body(&body)
+        .image_path(path.to_string_lossy().as_ref())
+        .app_id(&app.config().identifier);
+    if let Some(subtitle) = subtitle {
+        notice.subtitle(&subtitle);
+    }
+    if let Some(sound) = sound_name {
+        notice.sound_name(&sound);
+    }
+    notice.show().map_err(|e| format!("не вдалося показати сповіщення: {e}"))?;
+    Ok(())
+}
+
 #[tauri::command]
 pub fn play_sound(app: AppHandle, kind: String) -> Result<(), String> {
     sound::play(&app, &kind)

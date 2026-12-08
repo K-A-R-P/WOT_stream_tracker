@@ -34,6 +34,7 @@
   import { tilt } from './lib/tilt';
   import { tooltip } from './lib/tooltip';
   import { rewardFlash } from './lib/rewardFlash';
+  import { buildNoticeImage } from './lib/notifyCard';
   import type { Snapshot, StreamInput, StreamRow } from './lib/types';
 
   type ToastKind = 'success' | 'warn' | 'error';
@@ -181,6 +182,7 @@
 
   $effect(() => {
     document.documentElement.classList.toggle('no-anim', !animOn);
+    if (animOn) window.dispatchEvent(new Event('ui-resume'));
   });
 
   // Червона крапка в треї синхронна з тим, що герой показує «В ефірі».
@@ -903,7 +905,18 @@
             ? `+${milestone.amount} ${t('жетонів')}`
             : milestone.name;
           try {
-            await api.notify(t('Нагорода за перегляд'), label);
+            const image = await buildNoticeImage({
+              title: t('Нагорода за перегляд'),
+              caption: milestone.kind === 'tokens' ? t('жетонів') : label,
+              count: milestone.amount ?? 0,
+              icon: milestone.kind === 'tokens' ? tokenSrc(milestone.token_type_id ?? 0) : milestone.icon,
+              kind: milestone.kind,
+            });
+            if (image) {
+              await api.notifyRich(t('Нагорода за перегляд'), label, image, t('Нагорода доступна'));
+            } else {
+              await api.notify(t('Нагорода за перегляд'), label);
+            }
           } catch {
             // Системні сповіщення можуть бути вимкнені користувачем.
           }
@@ -972,18 +985,15 @@
       void processSchedule();
     }, 5000);
     const tokenTimer = window.setInterval(() => {
-      if (document.hidden) return;
       if (visibleTokenTypes.length > 1) {
         tokenIndex = (tokenIndex + 1) % visibleTokenTypes.length;
       }
     }, 3500);
     const streamTimer = window.setInterval(() => {
-      if (document.hidden) return;
       advanceUpcoming(1);
     }, 5000);
     const rewardTimer = window.setInterval(() => {
-      if (document.hidden || rewardPaused) return;
-      advanceRewards(1);
+      if (!rewardPaused) advanceRewards(1);
     }, 6000);
 
     void listen<string>('navigate', (event) => {
@@ -997,13 +1007,31 @@
       });
 
     const wakeHandler = () => {
-      // У треї декоративні анімації не працюють — економими процесор.
-      document.documentElement.classList.toggle('tray-hidden', document.hidden);
-      if (!document.hidden) void processSchedule();
+      void processSchedule();
     };
     document.addEventListener('visibilitychange', wakeHandler);
     window.addEventListener('focus', wakeHandler);
-    document.documentElement.classList.toggle('tray-hidden', document.hidden);
+
+    // Вікно сховане в трей або згорнуте: ставимо анімації на паузу (клас html.paused), щоб інтерфейс нічого не малював.
+    let uiPaused = false;
+    const syncPaused = async () => {
+      let hidden = document.visibilityState === 'hidden';
+      try {
+        const win = getCurrentWindow();
+        hidden = hidden || !(await win.isVisible()) || (await win.isMinimized());
+      } catch {
+        // Поза Tauri (браузер) — спираємось лише на visibilityState.
+      }
+      if (hidden === uiPaused) return;
+      uiPaused = hidden;
+      document.documentElement.classList.toggle('paused', hidden);
+      if (!hidden) window.dispatchEvent(new Event('ui-resume'));
+    };
+    const pausedTimer = window.setInterval(() => void syncPaused(), 1500);
+    document.addEventListener('visibilitychange', syncPaused);
+    window.addEventListener('focus', syncPaused);
+    window.addEventListener('resize', syncPaused);
+    void syncPaused();
 
     let parallaxRaf = 0;
     const parallaxHandler = (event: PointerEvent) => {
@@ -1087,6 +1115,11 @@
     return () => {
       document.removeEventListener('visibilitychange', wakeHandler);
       window.removeEventListener('focus', wakeHandler);
+      window.clearInterval(pausedTimer);
+      document.removeEventListener('visibilitychange', syncPaused);
+      window.removeEventListener('focus', syncPaused);
+      window.removeEventListener('resize', syncPaused);
+      document.documentElement.classList.remove('paused');
       window.removeEventListener('beforeunload', beforeUnloadHandler);
       document.removeEventListener('pointerover', hoverHandler);
       window.removeEventListener('pointermove', parallaxHandler);
@@ -1160,14 +1193,7 @@
 <div class="bars top titlebar" data-tauri-drag-region>
   <span class="tb-title" data-tauri-drag-region>WOT STREAM TRACKER</span>
   <div class="tb-btns">
-    <button
-      type="button"
-      aria-label={t('Свернуть')}
-      onclick={() => {
-        document.documentElement.classList.add('tray-hidden');
-        void getCurrentWindow().hide();
-      }}
-    >
+    <button type="button" aria-label={t('Свернуть')} onclick={() => void getCurrentWindow().minimize()}>
       <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.2" fill="none" /></svg>
     </button>
     <button type="button" aria-label={t('Развернуть')} onclick={() => void getCurrentWindow().toggleMaximize()}>

@@ -5,12 +5,12 @@
   transform: translate3d(calc(var(--px, 0) * -16px), calc(var(--py, 0) * -10px), 0);
   transition: transform .5s cubic-bezier(.2,.7,.2,1); }
 .bg-img { position: absolute; inset: 0; background: url('/background.jpg') center / cover; transform-origin: 40% 45%;
-  animation: kenburns 55s ease-in-out infinite alternate; }
+  animation: kenburns 55s steps(220, end) infinite alternate; } /* ступінчасто (4 к/с): рух непомітний, але фон не перемальовується на весь екран 60 разів на секунду */
 @keyframes kenburns {
   from { transform: scale(1.02) translate3d(0, 0, 0); }
   to { transform: scale(1.13) translate3d(-1.6%, -1%, 0); }
 }
-.grain { position: fixed; inset: -50%; z-index: 0; pointer-events: none; opacity: .075; mix-blend-mode: overlay;
+.grain { position: fixed; inset: -10%; z-index: 0; pointer-events: none; opacity: .06;
   background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   animation: grain 1.2s steps(6) infinite; }
 @keyframes grain {
@@ -55,19 +55,17 @@ header, .stage, .lower > div, .dock { animation: rise .7s cubic-bezier(.2,.8,.2,
     linear-gradient(var(--c), var(--c)) bottom right / 20px 2px no-repeat, linear-gradient(var(--c), var(--c)) bottom right / 2px 20px no-repeat; }
 .stage::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; pointer-events: none; z-index: 2;
   background: linear-gradient(90deg, transparent, #e8b84b, transparent); background-size: 40% 100%;
-  animation: scanline 4.5s linear infinite; opacity: .55; }
+  animation: scanline 4.5s steps(135) infinite; opacity: .55; }
 @keyframes scanline {
   0% { background-position: -40% 0; }
   100% { background-position: 140% 0; }
 }
 .stage > .stage-glow { position: absolute; inset: 0; pointer-events: none; z-index: 0;
   background: radial-gradient(ellipse at center, rgba(255,107,61,.1) 0%, transparent 70%);
-  box-shadow: inset 0 0 0 1px rgba(232,184,75,.16), inset 0 0 12px rgba(255,107,61,.05);
+  box-shadow: inset 0 0 0 1px rgba(232,184,75,.3), inset 0 0 24px rgba(255,107,61,.14);
   animation: breathe 3.2s ease-in-out infinite; }
-@keyframes breathe {
-  0%, 100% { opacity: .4; box-shadow: inset 0 0 0 1px rgba(232,184,75,.16), inset 0 0 12px rgba(255,107,61,.05); }
-  50% { opacity: .9; box-shadow: inset 0 0 0 1px rgba(255,180,90,.42), inset 0 0 34px rgba(255,107,61,.24); }
-}
+/* Дихання — лише opacity (композитор), а не анімація box-shadow, що перемальовує всю сцену щокадру */
+@keyframes breathe { 0%, 100% { opacity: .4; } 50% { opacity: .95; } }
 .stage.air h1 { position: relative; animation: glitch-skew 4.5s infinite linear alternate-reverse; }
 .stage.air h1::before,
 .stage.air h1::after { content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: transparent; pointer-events: none; }
@@ -102,12 +100,10 @@ header, .stage, .lower > div, .dock { animation: rise .7s cubic-bezier(.2,.8,.2,
   padding: 5px 12px; background: rgba(6,9,13,.62); border: 1px solid rgba(232,184,75,.28);
   color: rgba(243,245,248,.68); font: 700 11px "Segoe UI", sans-serif; letter-spacing: .08em; }
 .stage > .opened-source b { color: #e8b84b; font-family: var(--font-display); font-size: 12px; font-weight: 800; letter-spacing: .04em; }
-.live.on-air { display: inline-flex; align-items: center; gap: 6px; animation: airGlow 1.8s ease-in-out infinite; }
+.live.on-air { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.live.on-air::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: 0 0 18px rgba(255,107,61,.75); opacity: 0; animation: airGlowOp 1.8s ease-in-out infinite; }
 .live.on-air::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #15171c; animation: blink 1.1s ease-in-out infinite; }
-@keyframes airGlow { 0%, 100% { box-shadow: 0 0 0 rgba(255,107,61,0); } 50% { box-shadow: 0 0 18px rgba(255,107,61,.75); } }
-
-/* У треї декоративні анімації не грають */
-html.tray-hidden *, html.tray-hidden *::before, html.tray-hidden *::after { animation-play-state: paused !important; }
+@keyframes airGlowOp { 50% { opacity: 1; } }
 
 /* Кільце прогресу */
 .ring { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin-top: 12px; }
@@ -225,3 +221,7 @@ html.no-anim .grain { display: none; }
   .bg-layer { transform: none; }
   .grain { display: none; }
 }
+
+/* ---------- Пауза: вікно сховане в трей / згорнуте (клас вішає App.svelte) ---------- */
+html.paused *, html.paused *::before, html.paused *::after { animation-play-state: paused !important; transition: none !important; }
+html.paused .grain, html.paused .fx-particles { display: none; }

@@ -2,9 +2,9 @@
 .milestone-bar { margin-top: 14px; max-width: 100%; }
 
 .bar-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
-.bar-inner { --prize: 44px; position: relative; height: 108px; padding: 0 84px; }
+.bar-inner { --prize: 40px; position: relative; height: 108px; padding: 0 84px; }
 
-.ruler { position: absolute; z-index: 0; left: 84px; right: 84px; top: 60px; height: 12px; background: url(/bar/brick-0.svg) 0 0 / 96px 12px repeat-x; }
+.ruler { position: absolute; left: 84px; right: 84px; top: 60px; height: 12px; background: url(/bar/brick-0.svg) 0 0 / 96px 12px repeat-x; }
 .ruler .progress { position: absolute; display: block; inset: 0 auto 0 0; width: 0; background: url(/bar/brick-1.svg) 0 0 / 96px 12px repeat-x; box-shadow: 0 0 10px rgba(255,150,60,.22); transition: width .6s cubic-bezier(.2,.8,.2,1); }
 /* Спалах пострілу на «голові» шкали — лише коли стрим в ефірі.
    Частота миготіння: --muzzle-period (більше = рідше), розмір: width/height нижче */
@@ -15,9 +15,10 @@
   33% { opacity: .35; transform: scale(.6); }
   66% { opacity: .8; transform: scale(1.15); }
 }
-.bar-fx { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
-.cursor-track { position: absolute; z-index: 4; left: 84px; right: 84px; top: 0; bottom: 0; pointer-events: none; }
-.cursor-track .cursor { position: absolute; top: 66px; left: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; overflow: visible; pointer-events: none; filter: drop-shadow(0 0 5px rgba(53,230,255,.55)); animation: cursorZoom 1.9s ease-in-out infinite; }
+/* Canvas з ефектами винесено з .bar-scroll (там overflow обрізав би дим) і піднято на 60px над шкалою */
+.bar-wrap { position: relative; }
+.bar-fx { position: absolute; left: 0; right: 0; top: -60px; bottom: 0; width: 100%; height: calc(100% + 60px); z-index: 4; pointer-events: none; }
+.ruler .cursor { position: absolute; z-index: 3; top: 50%; left: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; overflow: visible; pointer-events: none; filter: drop-shadow(0 0 5px rgba(53,230,255,.55)); animation: cursorZoom 1.9s ease-in-out infinite; }
 /* Приціл: яскравий ціан із темним контуром — читається на цеглі, білому, золотому й сірому танку */
 .cursor { --aim: #35e6ff; }
 .cursor g { fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -46,29 +47,21 @@
 .prize-slot .prize::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 7px; background: currentColor; opacity: .55; }
 .prize-slot img { width: 100%; height: 100%; object-fit: contain;
   filter: grayscale(var(--gray, 0)) brightness(var(--bright, 1)); transition: filter .5s ease, transform .3s ease; }
-.node.done .prize-slot .prize { color: #4ec9a3; border-color: rgba(78,201,163,.55); background: linear-gradient(rgba(78,201,163,.14), rgba(78,201,163,.14)), rgba(8,11,16,.88); }
+.node.got .prize-slot .prize { color: #4ec9a3; border-color: rgba(78,201,163,.55); background: linear-gradient(rgba(78,201,163,.14), rgba(78,201,163,.14)), rgba(8,11,16,.88); }
 .node.next .prize-slot .prize { color: #e8b84b; border-color: rgba(232,184,75,.9); background: linear-gradient(rgba(232,184,75,.16), rgba(232,184,75,.16)), rgba(8,11,16,.88); box-shadow: 0 0 18px rgba(232,184,75,.3); }
 .prize-slot .prize.gold img { filter: grayscale(var(--gray-token, 0)) brightness(var(--bright-token, 1)); }
-.node.hit .prize img { animation: prizePop .45s ease-out; }
+/* Відкол кута: форма clip-path = форма уламка в barFx.ts (chip) і лінія .chip-rim. Зв'язка ::after лишається в зоні polygon */
+.node.got .prize-slot .prize { clip-path: polygon(0 0, 22px 0, 25px 4.6px, 29.4px 3px, 32px 9.4px, 37.2px 11.4px, 40px 18px, 40px 100%, 54% 100%, 54% calc(100% + 10px), 46% calc(100% + 10px), 46% 100%, 0 100%); }
+.chip-rim { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); overflow: visible; pointer-events: none; display: none; }
+.chip-rim polyline { fill: none; stroke: #4ec9a3; stroke-width: 2; stroke-linejoin: round; }
+.node.got .chip-rim { display: block; }
+/* Свіжий відкол: кромка тліє помаранчевим і остигає, плашка вздригується, іконка підстрибує */
+.node.fresh .chip-rim polyline { animation: chipCool 2.4s ease-out; }
+.node.fresh .prize-slot .prize { animation: prizeKnock .45s ease-out; }
+.node.fresh .prize img { animation: prizePop .5s ease-out; }
+@keyframes chipCool { from { stroke: #ffb060; filter: drop-shadow(0 0 3px rgba(255,150,60,.85)); } }
+@keyframes prizeKnock { 0%, 100% { transform: none; } 20% { transform: translate(-3px, 2px) rotate(-2deg); } 40% { transform: translate(3px, -2px) rotate(2deg); } 60% { transform: translate(-2px, 1px); } }
 @keyframes prizePop { 0% { transform: scale(1.12); filter: brightness(1.5) grayscale(0); } 100% { transform: scale(1); } }
-
-/* Комбо для нагород: виліт із пробоїни, відкол кута й короткий димок */
-.prize-slot .prize { position: relative; }
-.prize-fly { position: absolute; z-index: 6; left: 50%; top: 66px; width: 32px; height: 32px; margin: -16px 0 0 -16px; object-fit: contain; pointer-events: none; animation: prizeFly 700ms cubic-bezier(.3,.6,.4,1) forwards; }
-@keyframes prizeFly {
-  0% { transform: translate(0,0) scale(.4) rotate(0deg); opacity: 0; }
-  50% { transform: translate(0,-34px) scale(1.3) rotate(180deg); opacity: 1; }
-  100% { transform: translate(0,-44px) scale(1) rotate(360deg); opacity: 1; }
-}
-.chip-corner { position: absolute; z-index: 6; left: calc(50% + 14px); top: -6px; width: 40px; height: 40px; pointer-events: none; animation: chipFly 850ms cubic-bezier(.3,.1,.6,1) forwards; }
-@keyframes chipFly {
-  0% { transform: none; opacity: 1; }
-  35% { transform: translate(16px,-30px) rotate(60deg); opacity: 1; }
-  100% { transform: translate(34px,34px) rotate(170deg); opacity: 0; }
-}
-.prize.chipped { clip-path: polygon(0 0, 24px 0, 27px 5px, 32px 3px, 35px 10px, 41px 12px, 44px 20px, 44px 100%, 0 100%); }
-.chip-crack { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.no-anim .prize-fly, .no-anim .chip-corner { animation: none; display: none; }
 
 .pt { position: absolute; top: 53px; left: 50%; transform: translateX(-50%); width: 26px; height: 26px; display: grid; place-items: center; }
 .dot { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.45); box-shadow: 0 0 0 3px rgba(5,7,10,.85); transition: .3s; }
@@ -116,11 +109,14 @@
 .no-anim .ruler .progress,
 .no-anim .prize-slot .prize,
 .no-anim .prize-slot img,
-.no-anim .node.hit .prize img,
+.no-anim .node.fresh .prize img,
 .no-anim .dot,
 .no-anim .lab { transition: none; }
+.no-anim .node.fresh .prize-slot .prize,
+.no-anim .node.fresh .prize img,
+.no-anim .node.fresh .chip-rim polyline,
 .no-anim .muzzle,
-.no-anim .cursor-track .cursor,
+.no-anim .ruler .cursor,
 .no-anim .node.next .dot,
 .no-anim .node.next .tank,
 .no-anim .node.hit .tank-mark,
