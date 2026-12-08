@@ -19,7 +19,8 @@ pub fn run() {
     let app = tauri::Builder::default()
         // Single instance must be registered first so a duplicate process
         // exits before it touches the database or the tray.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            logging::warn(&format!("second instance launched, args: {args:?}; showing existing window"));
             commands::show_window_internal(app);
         }))
         .plugin(
