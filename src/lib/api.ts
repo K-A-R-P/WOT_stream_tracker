@@ -45,8 +45,13 @@ export const api = {
     if (!granted) {
       granted = (await requestPermission()) === 'granted';
     }
-    if (granted) {
+    if (!granted) return;
+    try {
       await invoke<void>('notify_rich', { title, body, image, subtitle: subtitle ?? null, soundName: null });
+    } catch (err) {
+      // Якщо toast із картинкою не показався — завжди показуємо звичайний текст.
+      console.warn('rich notification failed:', err);
+      await sendNotification({ title, body });
     }
   },
 };

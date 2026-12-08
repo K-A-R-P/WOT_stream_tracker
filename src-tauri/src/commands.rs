@@ -294,11 +294,20 @@ pub fn notify_rich(
     std::fs::write(&path, &bytes).map_err(|e| format!("не вдалося зберегти картинку: {e}"))?;
 
     let mut notice = OsNotification::new();
-    notice
-        .summary(&title)
-        .body(&body)
-        .image_path(path.to_string_lossy().as_ref())
-        .app_id(&app.config().identifier);
+    notice.summary(&title).body(&body).image_path(path.to_string_lossy().as_ref());
+    // Як і офіційний плагін: у dev/target збірках AppUserModel ID не зареєстрований,
+    // тому виставляти його заборонено — інакше Windows просто не покаже тост.
+    if let Ok(exe) = tauri::utils::platform::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let current = dir.display().to_string();
+            let sep = std::path::MAIN_SEPARATOR;
+            if !current.ends_with(format!("{sep}target{sep}debug").as_str())
+                && !current.ends_with(format!("{sep}target{sep}release").as_str())
+            {
+                notice.app_id(&app.config().identifier);
+            }
+        }
+    }
     if let Some(subtitle) = subtitle {
         notice.subtitle(&subtitle);
     }
