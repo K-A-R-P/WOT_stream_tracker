@@ -395,6 +395,12 @@ export async function deleteReward(id: number): Promise<void> {
   await db.execute('DELETE FROM rewards WHERE id = $1', [id]);
 }
 
+/** Консистентний бекап через SQLite VACUUM INTO (працює на живій базі). */
+export async function backupDatabase(path: string): Promise<void> {
+  const db = await getDb();
+  await db.execute('VACUUM INTO $1', [path]);
+}
+
 export async function setSetting(key: keyof Settings, value: unknown): Promise<void> {
   const db = await getDb();
   await db.execute(

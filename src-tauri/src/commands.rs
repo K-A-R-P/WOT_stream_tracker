@@ -88,9 +88,17 @@ pub fn open_url(app: AppHandle, url: String) -> Result<(), String> {
     if !url.starts_with("http://") && !url.starts_with("https://") {
         return Err("дозволені лише посилання http:// та https://".into());
     }
-    app.opener()
-        .open_url(url, None::<&str>)
-        .map_err(|e| format!("не вдалося відкрити браузер: {e}"))
+    match app.opener().open_url(url.clone(), None::<&str>) {
+        Ok(()) => {
+            crate::logging::info(&format!("open url: {url}"));
+            Ok(())
+        }
+        Err(e) => {
+            let message = format!("не вдалося відкрити браузер: {e}");
+            crate::logging::error(&message);
+            Err(message)
+        }
+    }
 }
 
 const TWITCH_GQL_URL: &str = "https://gql.twitch.tv/gql";
@@ -148,9 +156,14 @@ pub async fn resolve_drops_stream() -> Result<Option<String>, String> {
         .body(payload.to_string())
         .send()
         .await
-        .map_err(|e| format!("не вдалося отримати список drops-стримів: {e}"))?;
+        .map_err(|e| {
+            let message = format!("не вдалося отримати список drops-стримів: {e}");
+            crate::logging::error(&message);
+            message
+        })?;
 
     if !response.status().is_success() {
+        crate::logging::warn(&format!("Twitch GQL status: {}", response.status().as_u16()));
         return Err(format!(
             "Twitch повернув помилку {}: {}",
             response.status().as_u16(),
@@ -240,7 +253,11 @@ pub async fn check_participants_online(
         .body(serde_json::to_string(&payload).unwrap_or_default())
         .send()
         .await
-        .map_err(|e| format!("не вдалося перевірити учасників: {e}"))?;
+        .map_err(|e| {
+            let message = format!("не вдалося перевірити учасників: {e}");
+            crate::logging::error(&message);
+            message
+        })?;
 
     if !response.status().is_success() {
         return Err(format!("Twitch повернув помилку {}", response.status().as_u16()));
@@ -329,13 +346,59 @@ pub fn notify_rich(
     if let Some(sound) = sound_name {
         notice.sound_name(&sound);
     }
-    notice.show().map_err(|e| format!("не вдалося показати сповіщення: {e}"))?;
+    notice.show().map_err(|e| {
+        let message = format!("не вдалося показати сповіщення: {e}");
+        crate::logging::error(&message);
+        message
+    })?;
+    crate::logging::info(&format!("notification shown: {title}"));
     Ok(())
 }
 
 #[tauri::command]
 pub fn play_sound(app: AppHandle, kind: String) -> Result<(), String> {
-    sound::play(&app, &kind)
+    sound::play(&app, &kind).inspect_err(|e| crate::logging::warn(&format!("sound {kind}: {e}")))
+}
+
+/// Шлях для нового бекапу БД (папка створюється заздалегідь).
+#[tauri::command]
+pub fn backup_db_path(app: AppHandle) -> Result<String, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("не вдалося отримати папку даних: {e}"))?
+        .join("backups");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("не вдалося створити папку бекапів: {e}"))?;
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let path = dir.join(format!("wot_stream-{secs}.db"));
+    crate::logging::info(&format!("backup path: {}", path.display()));
+    Ok(path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub fn open_backups_dir(app: AppHandle) -> Result<(), String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("не вдалося отримати папку даних: {e}"))?
+        .join("backups");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("не вдалося створити папку бекапів: {e}"))?;
+    app.opener()
+        .open_path(dir.to_string_lossy().to_string(), None::<&str>)
+        .map_err(|e| format!("не вдалося відкрити папку бекапів: {e}"))
+}
+
+#[tauri::command]
+pub fn open_logs_dir(app: AppHandle) -> Result<(), String> {
+    let dir = crate::logging::logs_dir()
+        .ok_or("логер ще не ініціалізований")?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("не вдалося створити папку логів: {e}"))?;
+    app.opener()
+        .open_path(dir.to_string_lossy().to_string(), None::<&str>)
+        .map_err(|e| format!("не вдалося відкрити папку логів: {e}"))
 }
 
 #[tauri::command]

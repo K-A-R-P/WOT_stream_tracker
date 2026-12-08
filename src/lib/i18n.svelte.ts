@@ -197,6 +197,10 @@ const EN: Record<string, string> = {
   'М’який відгук на кнопки': 'Soft feedback on buttons',
   'Файли start.wav, finish.wav та hover.wav лежать у папці даних застосунку. Замініть будь-який із них власним WAV-файлом.': 'The start.wav, finish.wav and hover.wav files live in the app data folder. Replace any of them with your own WAV file.',
   'Відкрити папку': 'Open folder',
+  'Відкрити логи': 'Open logs',
+  'Зберегти резервну копію': 'Save DB backup',
+  'Відкрити папку бекапів': 'Open backups folder',
+  'Резервну копію збережено.': 'Backup saved.',
 
   // Нагороди
   'Прогрес за жетонами та керування нагородами': 'Token progress and reward management',

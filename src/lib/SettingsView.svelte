@@ -3,7 +3,7 @@
   import TokenTypesEditor from './TokenTypesEditor.svelte';
   import ExchangeView from './ExchangeView.svelte';
   import { api } from './api';
-  import { setSetting } from './db';
+  import { backupDatabase, setSetting } from './db';
   import { isHttpUrl } from './format';
   import type { Settings, Snapshot } from './types';
   import { t } from './i18n.svelte';
@@ -88,6 +88,32 @@
       message = err instanceof Error ? err.message : String(err);
     }
   }
+
+  async function openLogs() {
+    try {
+      await api.openLogsDir();
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function openBackups() {
+    try {
+      await api.openBackupsDir();
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function createBackup() {
+    try {
+      const path = await api.backupDbPath();
+      await backupDatabase(path);
+      message = t('Резервну копію збережено.');
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+  }
 </script>
 
 {#snippet sw(key: keyof Settings, title: string, desc: string)}
@@ -139,6 +165,17 @@
       {@render sw('auto_mark_watched', t('Позначати переглянутим автоматично'), t('Коли мине час перегляду стриму'))}
       {@render sw('hide_past_streams', t('Приховувати минулі стрими'), t('У списку та календарі розкладу'))}
       {@render sw('animations', t('Анімації та ефекти'), t('Живий фон, кільце, переходи між екранами, 3D-картки'))}
+      <div class="row service-actions">
+        <button class="btn ghost" type="button" onclick={() => void createBackup()}>
+          <Icon name="save" size={14} /> {t('Зберегти резервну копію')}
+        </button>
+        <button class="btn ghost" type="button" onclick={() => void openBackups()}>
+          <Icon name="folder" size={14} /> {t('Відкрити папку бекапів')}
+        </button>
+        <button class="btn ghost" type="button" onclick={() => void openLogs()}>
+          <Icon name="list" size={14} /> {t('Відкрити логи')}
+        </button>
+      </div>
     {:else if tab === 'links'}
       <h3 class="set-title">{t('Посилання')}</h3>
       <div class="form-grid">

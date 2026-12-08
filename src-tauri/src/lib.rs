@@ -5,6 +5,7 @@
 //! tray, browser and sounds.
 
 mod commands;
+mod logging;
 mod migrations;
 mod sound;
 mod tray;
@@ -28,7 +29,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            None,
+            Some(vec!["--autostart"]),
         ))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
@@ -36,8 +37,19 @@ pub fn run() {
             app.manage(commands::AppState {
                 minimize_to_tray: AtomicBool::new(true),
             });
+            if let Ok(dir) = app.path().app_data_dir() {
+                logging::init(dir.join("logs"));
+            }
+            logging::info("app started");
             commands::cleanup_notification_images(app.handle());
             tray::init(app.handle())?;
+            // При автозапуску одразу ховаємо вікно в трей.
+            if std::env::args().any(|arg| arg == "--autostart") {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.hide();
+                }
+                logging::info("autostart: window hidden to tray");
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -69,6 +81,9 @@ pub fn run() {
             commands::play_sound,
             commands::notify_rich,
             commands::open_sounds_dir,
+            commands::backup_db_path,
+            commands::open_backups_dir,
+            commands::open_logs_dir,
         ])
         .build(tauri::generate_context!())
         .expect("error while building WOT Stream Tracker");

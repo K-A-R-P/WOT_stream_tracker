@@ -176,6 +176,8 @@
 .reward-icon-menu img { width: 66px; height: 48px; object-fit: contain; }
 .reward-icon-menu span { color: rgba(243,245,248,.72); font: 700 10px var(--font-display); letter-spacing: .04em; }
 
+.service-actions { flex-wrap: wrap; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); }
+
 /* Ручна позначка перегляду — замість window.prompt */
 .watch-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(3,5,8,.7); backdrop-filter: blur(3px); }
 .watch-dialog { position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(360px, calc(100% - 32px)); padding: 18px 20px; background: rgba(9,12,17,.97); border: 1px solid rgba(232,184,75,.5); box-shadow: 0 24px 60px rgba(0,0,0,.6); }
