@@ -4,6 +4,7 @@
   import ExchangeView from './ExchangeView.svelte';
   import { api } from './api';
   import { setSetting } from './db';
+  import { isHttpUrl } from './format';
   import type { Settings, Snapshot } from './types';
   import { t } from './i18n.svelte';
 
@@ -46,16 +47,35 @@
     }
   }
 
+  let urlError = $state('');
+
+  function normalizeUrl(value: string, fallback: string): string {
+    let url = value.trim() || fallback;
+    if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+    if (url && !isHttpUrl(url)) {
+      throw new Error(t('Посилання має починатися з http:// або https://.'));
+    }
+    return url;
+  }
+
   async function saveUrls() {
     busy = true;
+    urlError = '';
     try {
-      await setSetting('stream_url', streamUrl.trim() || snapshot.settings.stream_url);
-      await setSetting('drops_url', dropsUrl.trim() || snapshot.settings.drops_url);
-      await setSetting('referral_url', referralUrl.trim() || snapshot.settings.referral_url);
+      const stream = normalizeUrl(streamUrl, snapshot.settings.stream_url);
+      const drops = normalizeUrl(dropsUrl, snapshot.settings.drops_url);
+      const referral = normalizeUrl(referralUrl, snapshot.settings.referral_url);
+      streamUrl = stream;
+      dropsUrl = drops;
+      referralUrl = referral;
+      await setSetting('stream_url', stream);
+      await setSetting('drops_url', drops);
+      await setSetting('referral_url', referral);
       await onchanged();
       message = t('Посилання збережено.');
     } catch (err) {
-      message = err instanceof Error ? err.message : String(err);
+      urlError = err instanceof Error ? err.message : String(err);
+      message = '';
     } finally {
       busy = false;
     }
@@ -135,6 +155,11 @@
           <input id="settings-referral-url" class="input" bind:value={referralUrl} />
         </div>
       </div>
+      {#if urlError}
+        <div class="badge gold" style="justify-content: flex-start; margin-top: 10px">
+          <Icon name="warning" size={13} /> {urlError}
+        </div>
+      {/if}
       <div class="row" style="margin-top: 16px">
         <button class="btn primary" type="button" onclick={saveUrls} disabled={busy}>
           <Icon name="save" size={15} />

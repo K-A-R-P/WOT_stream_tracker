@@ -160,22 +160,35 @@
     selectedDate = selectedDate === key ? null : key;
   }
 
+  let watchPrompt = $state<{ id: number; title: string; minutes: number } | null>(null);
+
   async function toggleWatched(stream: StreamRow) {
     try {
       if (stream.watched) {
         await setWatched(stream.id, false, 'manual', 0);
         onmessage(t('Позначку перегляду знято.'));
+        await onchanged();
       } else {
-        const raw = window.prompt(
-          t('Скільки хвилин переглянуто?'),
-          String(stream.watched_minutes || stream.watch_minutes),
-        );
-        if (raw === null) return;
-        const minutes = Math.max(0, Number(raw) || 0);
-        await setWatched(stream.id, true, 'manual', minutes);
-        onmessage(`${t('Стрим позначено як переглянутий')}: ${minutes} ${t('хв')}.`);
+        watchPrompt = {
+          id: stream.id,
+          title: formatDate(stream.starts_at),
+          minutes: Math.max(0, Number(stream.watched_minutes) || 0),
+        };
       }
+    } catch (err) {
+      onmessage(err instanceof Error ? err.message : String(err), 'error');
+    }
+  }
+
+  async function saveWatchMinutes() {
+    if (!watchPrompt) return;
+    const entry = watchPrompt;
+    try {
+      const minutes = Math.max(0, Math.round(Number(entry.minutes) || 0));
+      await setWatched(entry.id, true, 'manual', minutes);
+      onmessage(`${t('Стрим позначено як переглянутий')}: ${minutes} ${t('хв')}.`);
       await onchanged();
+      watchPrompt = null;
     } catch (err) {
       onmessage(err instanceof Error ? err.message : String(err), 'error');
     }
@@ -384,4 +397,37 @@
       <div class="list-foot">{t('Минулі приховано · клік по даті в календарі покаже їх · змінюється в налаштуваннях')}</div>
     {/if}
   </section>
+
+  {#if watchPrompt}
+    <div class="watch-backdrop" role="presentation" onclick={() => (watchPrompt = null)}></div>
+    <div class="watch-dialog" role="dialog" aria-modal="true" aria-label={t('Вказати хвилини перегляду')}>
+      <div class="watch-head">
+        <b>{t('Вказати хвилини перегляду')}</b>
+        <small>{watchPrompt.title}</small>
+      </div>
+      <div class="watch-value">
+        <input class="input" type="number" min="0" max="10000" bind:value={watchPrompt.minutes} />
+        <span>{t('хв')}</span>
+      </div>
+      <div class="watch-quick">
+        {#each [30, 60, 90] as minutes (minutes)}
+          <button class="btn ghost" type="button" onclick={() => (watchPrompt!.minutes = minutes)}>{minutes} {t('хв')}</button>
+        {/each}
+        <button
+          class="btn ghost"
+          type="button"
+          onclick={() => {
+            const stream = streams.find((item) => item.id === watchPrompt?.id);
+            if (stream) {
+              watchPrompt!.minutes = Math.max(stream.watch_minutes, ...stream.rewards.map((r) => r.watch_minutes));
+            }
+          }}
+        >{t('Все')}</button>
+      </div>
+      <div class="watch-actions">
+        <button class="btn ghost" type="button" onclick={() => (watchPrompt = null)}>{t('Скасувати')}</button>
+        <button class="btn primary" type="button" onclick={() => void saveWatchMinutes()}>{t('Зберегти')}</button>
+      </div>
+    </div>
+  {/if}
 </div>

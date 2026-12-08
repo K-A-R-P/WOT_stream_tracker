@@ -875,7 +875,7 @@
           changed = true;
           await play('finish', current.settings.play_event_sounds);
           try {
-            await api.notify(t('Стрім завершено'), t('Не забуть забрати drops'));
+            await api.notify(t('Стрім завершено'), t('Не забудь забрати Drops'));
           } catch {
             // Системні сповіщення можуть бути вимкнені користувачем.
           }
@@ -1231,7 +1231,7 @@
         <div class="mark"><img class="brand-tank" src="/tank.svg" alt="" /></div>
         <div>
           <b>WOT Stream Tracker</b>
-          <span>{t('Розклад стримів з Twich Drops для World of Tanks')}</span>
+          <span>{t('Розклад стримів з Twitch Drops для World of Tanks')}</span>
         </div>
       </button>
       <div class="lang-switch" role="group" aria-label={t('Мова')}>

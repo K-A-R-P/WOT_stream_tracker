@@ -240,8 +240,10 @@ export async function setWatched(
     );
   } else {
     await db.execute('DELETE FROM watched_streams WHERE stream_id = $1', [id]);
-    // Скидаємо події нагород, щоб після нового перегляду сповіщення спрацювали знову.
+    // Повний скид: без цього стрим не відкриється повторно й не пришле сповіщення про завершення.
     await db.execute('DELETE FROM stream_milestone_events WHERE stream_id = $1', [id]);
+    await db.execute('DELETE FROM stream_events WHERE stream_id = $1', [id]);
+    await db.execute('DELETE FROM stream_daily_open_events WHERE stream_id = $1', [id]);
   }
 }
 

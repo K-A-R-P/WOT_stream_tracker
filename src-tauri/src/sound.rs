@@ -16,9 +16,9 @@ fn app_sounds_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_data_dir()
-        .map_err(|e| format!("не удалось получить папку данных приложения: {e}"))?
+        .map_err(|e| format!("не вдалося отримати папку даних застосунку: {e}"))?
         .join("sounds");
-    fs::create_dir_all(&dir).map_err(|e| format!("не удалось создать папку звуков: {e}"))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("не вдалося створити папку звуків: {e}"))?;
     Ok(dir)
 }
 
@@ -35,7 +35,7 @@ pub fn ensure_sounds(app: &AppHandle) -> Result<PathBuf, String> {
     for (name, bytes) in bundled {
         let path = dir.join(name);
         if !path.exists() {
-            fs::write(&path, bytes).map_err(|e| format!("не удалось записать {name}: {e}"))?;
+            fs::write(&path, bytes).map_err(|e| format!("не вдалося записати {name}: {e}"))?;
         }
     }
 

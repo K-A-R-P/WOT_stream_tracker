@@ -86,11 +86,11 @@ pub fn quit_app(app: AppHandle) {
 #[tauri::command]
 pub fn open_url(app: AppHandle, url: String) -> Result<(), String> {
     if !url.starts_with("http://") && !url.starts_with("https://") {
-        return Err("разрешены только ссылки http:// и https://".into());
+        return Err("дозволені лише посилання http:// та https://".into());
     }
     app.opener()
         .open_url(url, None::<&str>)
-        .map_err(|e| format!("не удалось открыть браузер: {e}"))
+        .map_err(|e| format!("не вдалося відкрити браузер: {e}"))
 }
 
 const TWITCH_GQL_URL: &str = "https://gql.twitch.tv/gql";
@@ -148,11 +148,11 @@ pub async fn resolve_drops_stream() -> Result<Option<String>, String> {
         .body(payload.to_string())
         .send()
         .await
-        .map_err(|e| format!("не удалось получить список drops-стримов: {e}"))?;
+        .map_err(|e| format!("не вдалося отримати список drops-стримів: {e}"))?;
 
     if !response.status().is_success() {
         return Err(format!(
-            "Twitch вернул ошибку {}: {}",
+            "Twitch повернув помилку {}: {}",
             response.status().as_u16(),
             response.status()
         ));
@@ -161,7 +161,7 @@ pub async fn resolve_drops_stream() -> Result<Option<String>, String> {
     let body: serde_json::Value = response
         .json()
         .await
-        .map_err(|e| format!("не удалось разобрать ответ Twitch: {e}"))?;
+        .map_err(|e| format!("не вдалося розібрати відповідь Twitch: {e}"))?;
 
     for item in body.as_array().into_iter().flatten() {
         if item["extensions"]["operationName"] != "DirectoryPage_Game" {
@@ -243,7 +243,7 @@ pub async fn check_participants_online(
         .map_err(|e| format!("не вдалося перевірити учасників: {e}"))?;
 
     if !response.status().is_success() {
-        return Err(format!("Twitch вернул ошибку {}", response.status().as_u16()));
+        return Err(format!("Twitch повернув помилку {}", response.status().as_u16()));
     }
 
     let body: serde_json::Value = response
@@ -343,6 +343,6 @@ pub fn open_sounds_dir(app: AppHandle) -> Result<(), String> {
     let dir = sound::ensure_sounds(&app)?;
     app.opener()
         .open_path(dir.to_string_lossy().to_string(), None::<&str>)
-        .map_err(|e| format!("не удалось открыть папку звуков: {e}"))
+        .map_err(|e| format!("не вдалося відкрити папку звуків: {e}"))
 }
 

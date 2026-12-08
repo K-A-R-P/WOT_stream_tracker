@@ -176,6 +176,18 @@
 .reward-icon-menu img { width: 66px; height: 48px; object-fit: contain; }
 .reward-icon-menu span { color: rgba(243,245,248,.72); font: 700 10px var(--font-display); letter-spacing: .04em; }
 
+/* Ручна позначка перегляду — замість window.prompt */
+.watch-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(3,5,8,.7); backdrop-filter: blur(3px); }
+.watch-dialog { position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(360px, calc(100% - 32px)); padding: 18px 20px; background: rgba(9,12,17,.97); border: 1px solid rgba(232,184,75,.5); box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+.watch-head { display: flex; flex-direction: column; gap: 3px; margin-bottom: 14px; }
+.watch-head b { font: 400 22px var(--font-display); letter-spacing: .03em; text-transform: uppercase; }
+.watch-head small { color: var(--gold); font: 800 10px "Segoe UI", sans-serif; letter-spacing: .14em; }
+.watch-value { display: flex; align-items: center; gap: 8px; }
+.watch-value .input { flex: 1; font: 800 24px var(--font-display); }
+.watch-value span { color: rgba(243,245,248,.55); font: 800 11px var(--font-display); letter-spacing: .1em; text-transform: uppercase; }
+.watch-quick { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.watch-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+
 /* ---------- Обмін пакетами ---------- */
 .exchange-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .exchange-card { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; padding: 14px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.02); }
