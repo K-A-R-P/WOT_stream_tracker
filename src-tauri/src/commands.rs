@@ -263,6 +263,21 @@ pub async fn check_participants_online(
     Ok(result)
 }
 
+/// Чистимо старі PNG-картки сповіщень при запуску — вони лишаються в папці даних після попередніх сеансів.
+pub fn cleanup_notification_images(app: &AppHandle) {
+    if let Ok(dir) = app.path().app_data_dir() {
+        let dir = dir.join("notifications");
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().and_then(|ext| ext.to_str()) == Some("png") {
+                    let _ = std::fs::remove_file(path);
+                }
+            }
+        }
+    }
+}
+
 /// Системне сповіщення з великою картинкою (Windows toast hero image).
 /// `image` — PNG у data URL (`data:image/png;base64,...`).
 #[tauri::command]

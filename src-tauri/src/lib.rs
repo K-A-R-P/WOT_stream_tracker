@@ -36,6 +36,7 @@ pub fn run() {
             app.manage(commands::AppState {
                 minimize_to_tray: AtomicBool::new(true),
             });
+            commands::cleanup_notification_images(app.handle());
             tray::init(app.handle())?;
             Ok(())
         })
