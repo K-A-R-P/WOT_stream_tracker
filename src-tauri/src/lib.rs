@@ -32,6 +32,7 @@ pub fn run() {
             Some(vec!["--autostart"]),
         ))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             app.manage(commands::AppState {
@@ -84,6 +85,8 @@ pub fn run() {
             commands::backup_db_path,
             commands::open_backups_dir,
             commands::open_logs_dir,
+            commands::check_update,
+            commands::install_update,
         ])
         .build(tauri::generate_context!())
         .expect("error while building WOT Stream Tracker");

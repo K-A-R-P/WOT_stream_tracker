@@ -5,7 +5,7 @@ import {
   requestPermission,
   sendNotification,
 } from '@tauri-apps/plugin-notification';
-import type { ParticipantStatus, SoundKind } from './types';
+import type { ParticipantStatus, SoundKind, UpdateInfo } from './types';
 
 let dropsCache: { url: string | null; at: number } | null = null;
 
@@ -32,6 +32,8 @@ export const api = {
   openLogsDir: () => invoke<void>('open_logs_dir'),
   openBackupsDir: () => invoke<void>('open_backups_dir'),
   backupDbPath: () => invoke<string>('backup_db_path'),
+  checkUpdate: () => invoke<UpdateInfo | null>('check_update'),
+  installUpdate: () => invoke<void>('install_update'),
   enableAutostart: () => enable(),
   disableAutostart: () => disable(),
   notify: async (title: string, body: string) => {

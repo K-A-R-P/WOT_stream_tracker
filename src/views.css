@@ -177,6 +177,7 @@
 .reward-icon-menu span { color: rgba(243,245,248,.72); font: 700 10px var(--font-display); letter-spacing: .04em; }
 
 .service-actions { flex-wrap: wrap; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); }
+.update-notes { flex-basis: 100%; color: rgba(243,245,248,.55); font-size: 11px; line-height: 1.5; white-space: pre-wrap; }
 
 /* Ручна позначка перегляду — замість window.prompt */
 .watch-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(3,5,8,.7); backdrop-filter: blur(3px); }

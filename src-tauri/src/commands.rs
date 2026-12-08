@@ -355,6 +355,49 @@ pub fn notify_rich(
     Ok(())
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct UpdateInfo {
+    pub version: String,
+    pub body: Option<String>,
+}
+
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let updater = app
+        .updater()
+        .map_err(|e| format!("не вдалося ініціалізувати оновлення: {e}"))?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|e| format!("не вдалося перевірити оновлення: {e}"))?;
+    Ok(update.map(|item| UpdateInfo {
+        version: item.version.clone(),
+        body: item.body.clone(),
+    }))
+}
+
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let updater = app
+        .updater()
+        .map_err(|e| format!("не вдалося ініціалізувати оновлення: {e}"))?;
+    let Some(update) = updater
+        .check()
+        .await
+        .map_err(|e| format!("не вдалося перевірити оновлення: {e}"))?
+    else {
+        return Ok(());
+    };
+    crate::logging::info(&format!("installing update {}", update.version));
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|e| format!("не вдалося встановити оновлення: {e}"))?;
+    app.restart()
+}
+
 #[tauri::command]
 pub fn play_sound(app: AppHandle, kind: String) -> Result<(), String> {
     sound::play(&app, &kind).inspect_err(|e| crate::logging::warn(&format!("sound {kind}: {e}")))

@@ -173,6 +173,11 @@ export interface RewardInput {
   sort_order: number;
 }
 
+export interface UpdateInfo {
+  version: string;
+  body: string | null;
+}
+
 export interface ParticipantStatus {
   url: string;
   login: string;

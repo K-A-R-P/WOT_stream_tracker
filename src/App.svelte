@@ -1112,6 +1112,11 @@
       await processSchedule();
     });
 
+    // Тиха перевірка оновлень при старті — у треї важливо не сидіти на старій версії.
+    void api.checkUpdate().then((info) => {
+      if (info) pushToast(`${t('Доступне оновлення')} ${info.version}`, 'warn');
+    }).catch(() => {});
+
     return () => {
       document.removeEventListener('visibilitychange', wakeHandler);
       window.removeEventListener('focus', wakeHandler);

@@ -201,6 +201,12 @@ const EN: Record<string, string> = {
   'Зберегти резервну копію': 'Save DB backup',
   'Відкрити папку бекапів': 'Open backups folder',
   'Резервну копію збережено.': 'Backup saved.',
+  'Перевірити оновлення': 'Check for updates',
+  'Доступне оновлення': 'Update available',
+  'Ви використовуєте останню версію': 'You are up to date',
+  'Встановити': 'Install',
+  'Перевірка…': 'Checking…',
+  'Оновлення встановлюється…': 'Installing update…',
 
   // Нагороди
   'Прогрес за жетонами та керування нагородами': 'Token progress and reward management',

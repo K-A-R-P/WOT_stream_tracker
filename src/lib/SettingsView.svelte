@@ -114,6 +114,34 @@
       message = err instanceof Error ? err.message : String(err);
     }
   }
+
+  let updateInfo = $state<{ version: string; body: string | null } | null>(null);
+  let updateBusy = $state(false);
+
+  async function checkUpdates() {
+    updateBusy = true;
+    try {
+      updateInfo = await api.checkUpdate();
+      message = updateInfo
+        ? `${t('Доступне оновлення')} ${updateInfo.version}`
+        : t('Ви використовуєте останню версію');
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    } finally {
+      updateBusy = false;
+    }
+  }
+
+  async function installUpdate() {
+    updateBusy = true;
+    message = t('Оновлення встановлюється…');
+    try {
+      await api.installUpdate();
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+      updateBusy = false;
+    }
+  }
 </script>
 
 {#snippet sw(key: keyof Settings, title: string, desc: string)}
@@ -175,6 +203,19 @@
         <button class="btn ghost" type="button" onclick={() => void openLogs()}>
           <Icon name="list" size={14} /> {t('Відкрити логи')}
         </button>
+      </div>
+      <div class="row service-actions">
+        <button class="btn ghost" type="button" disabled={updateBusy} onclick={() => void checkUpdates()}>
+          <Icon name="refresh" size={14} /> {updateBusy ? t('Перевірка…') : t('Перевірити оновлення')}
+        </button>
+        {#if updateInfo}
+          <button class="btn primary" type="button" disabled={updateBusy} onclick={() => void installUpdate()}>
+            <Icon name="bolt" size={14} /> {t('Встановити')} {updateInfo.version}
+          </button>
+          {#if updateInfo.body}
+            <div class="update-notes">{updateInfo.body}</div>
+          {/if}
+        {/if}
       </div>
     {:else if tab === 'links'}
       <h3 class="set-title">{t('Посилання')}</h3>
