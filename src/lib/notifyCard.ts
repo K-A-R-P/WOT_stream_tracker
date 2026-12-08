@@ -37,12 +37,12 @@ export async function buildNoticeImage(card: NoticeCard): Promise<string> {
   g.fillStyle = glow;
   g.fillRect(0, 0, 364, 180);
 
-  // Тихий силует танка в правому нижньому куті
+  // Невеликий силует танка в правому нижньому куті
   try {
     g.save();
-    g.translate(214, 168);
-    g.scale(0.046, -0.046);
-    g.fillStyle = 'rgba(232,184,75,.22)';
+    g.translate(280, 180);
+    g.scale(0.014, -0.014);
+    g.fillStyle = 'rgba(232,184,75,.3)';
     g.fill(new Path2D(TANK_PATH));
     g.restore();
   } catch {
