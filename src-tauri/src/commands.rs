@@ -454,6 +454,17 @@ pub fn open_backups_dir(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn open_app_data_dir(app: AppHandle) -> Result<(), String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("не вдалося отримати папку даних: {e}"))?;
+    app.opener()
+        .open_path(dir.to_string_lossy().to_string(), None::<&str>)
+        .map_err(|e| format!("не вдалося відкрити папку даних: {e}"))
+}
+
+#[tauri::command]
 pub fn open_logs_dir(app: AppHandle) -> Result<(), String> {
     let dir = crate::logging::logs_dir()
         .ok_or("логер ще не ініціалізований")?;

@@ -87,6 +87,7 @@ pub fn run() {
             commands::backup_db_path,
             commands::open_backups_dir,
             commands::open_logs_dir,
+            commands::open_app_data_dir,
             commands::check_update,
             commands::install_update,
         ])

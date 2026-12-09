@@ -214,20 +214,20 @@
         <button class="btn ghost" type="button" onclick={() => void openLogs()}>
           <Icon name="list" size={14} /> {t('Відкрити логи')}
         </button>
-      </div>
-      <div class="row service-actions">
         <button class="btn ghost" type="button" disabled={updateBusy} onclick={() => void checkUpdates()}>
           <Icon name="refresh" size={14} /> {updateBusy ? t('Перевірка…') : t('Перевірити оновлення')}
         </button>
-        {#if updateInfo}
+      </div>
+      {#if updateInfo}
+        <div class="row service-actions">
           <button class="btn primary" type="button" disabled={updateBusy} onclick={() => void installUpdate()}>
             <Icon name="bolt" size={14} /> {t('Встановити')} {updateInfo.version}
           </button>
           {#if updateInfo.body}
             <div class="update-notes">{updateInfo.body}</div>
           {/if}
-        {/if}
-      </div>
+        </div>
+      {/if}
     {:else if tab === 'links'}
       <h3 class="set-title">{t('Посилання')}</h3>
       <div class="form-grid">
@@ -267,6 +267,7 @@
       <h3 class="set-title">{t('Типи жетонів')}</h3>
       <TokenTypesEditor types={snapshot.tokenTypes} onchange={onchanged} />
     {:else if tab === 'exchange'}
+      <ExchangeView {snapshot} onchanged={onchanged} />
       <div class="row service-actions">
         <button class="btn ghost" type="button" onclick={() => void createBackup()}>
           <Icon name="save" size={14} /> {t('Зберегти резервну копію')}
@@ -275,7 +276,6 @@
           <Icon name="folder" size={14} /> {t('Відкрити папку бекапів')}
         </button>
       </div>
-      <ExchangeView {snapshot} onchanged={onchanged} />
     {:else if tab === 'sounds'}
       <h3 class="set-title">{t('Звуки')}</h3>
       {@render sw('play_event_sounds', t('Звуки подій'), t('Початок і завершення стриму'))}

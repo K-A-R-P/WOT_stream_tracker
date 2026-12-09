@@ -30,6 +30,7 @@ export const api = {
     invoke<ParticipantStatus[]>('check_participants_online', { urls }),
   openSoundsDir: () => invoke<void>('open_sounds_dir'),
   openLogsDir: () => invoke<void>('open_logs_dir'),
+  openDataDir: () => invoke<void>('open_app_data_dir'),
   openBackupsDir: () => invoke<void>('open_backups_dir'),
   backupDbPath: () => invoke<string>('backup_db_path'),
   twitchStatus: () => invoke<string>('twitch_api_status'),

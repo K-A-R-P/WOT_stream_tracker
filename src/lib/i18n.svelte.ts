@@ -200,6 +200,7 @@ const EN: Record<string, string> = {
   'Файли start.wav, finish.wav та hover.wav лежать у папці даних застосунку. Замініть будь-який із них власним WAV-файлом.': 'The start.wav, finish.wav and hover.wav files live in the app data folder. Replace any of them with your own WAV file.',
   'Відкрити папку': 'Open folder',
   'Відкрити логи': 'Open logs',
+  'Відкрити папку даних': 'Open data folder',
   'Зберегти резервну копію': 'Save DB backup',
   'Відкрити папку бекапів': 'Open backups folder',
   'Резервну копію збережено.': 'Backup saved.',
