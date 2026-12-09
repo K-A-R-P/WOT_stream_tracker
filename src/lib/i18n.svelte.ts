@@ -173,6 +173,7 @@ const EN: Record<string, string> = {
   Посилання: 'Links',
   'Типи жетонів': 'Token types',
   Обмін: 'Exchange',
+  'База даних': 'Database',
   Звуки: 'Sounds',
   'Посилання збережено.': 'Links saved.',
   'Усі дані зберігаються в одній базі SQLite': 'All data is stored in a single SQLite database',

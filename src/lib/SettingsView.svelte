@@ -20,7 +20,7 @@
     { id: 'general', label: t('Поведінка') },
     { id: 'links', label: t('Посилання') },
     { id: 'tokens', label: t('Типи жетонів') },
-    { id: 'exchange', label: t('Обмін') },
+    { id: 'exchange', label: t('База даних') },
     { id: 'sounds', label: t('Звуки') },
   ]);
 
@@ -194,12 +194,6 @@
       {@render sw('hide_past_streams', t('Приховувати минулі стрими'), t('У списку та календарі розкладу'))}
       {@render sw('animations', t('Анімації та ефекти'), t('Живий фон, кільце, переходи між екранами, 3D-картки'))}
       <div class="row service-actions">
-        <button class="btn ghost" type="button" onclick={() => void createBackup()}>
-          <Icon name="save" size={14} /> {t('Зберегти резервну копію')}
-        </button>
-        <button class="btn ghost" type="button" onclick={() => void openBackups()}>
-          <Icon name="folder" size={14} /> {t('Відкрити папку бекапів')}
-        </button>
         <button class="btn ghost" type="button" onclick={() => void openLogs()}>
           <Icon name="list" size={14} /> {t('Відкрити логи')}
         </button>
@@ -248,6 +242,14 @@
       <h3 class="set-title">{t('Типи жетонів')}</h3>
       <TokenTypesEditor types={snapshot.tokenTypes} onchange={onchanged} />
     {:else if tab === 'exchange'}
+      <div class="row service-actions">
+        <button class="btn ghost" type="button" onclick={() => void createBackup()}>
+          <Icon name="save" size={14} /> {t('Зберегти резервну копію')}
+        </button>
+        <button class="btn ghost" type="button" onclick={() => void openBackups()}>
+          <Icon name="folder" size={14} /> {t('Відкрити папку бекапів')}
+        </button>
+      </div>
       <ExchangeView {snapshot} onchanged={onchanged} />
     {:else if tab === 'sounds'}
       <h3 class="set-title">{t('Звуки')}</h3>
