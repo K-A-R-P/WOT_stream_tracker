@@ -1,6 +1,7 @@
 import Database from '@tauri-apps/plugin-sql';
 import { DEFAULT_STREAM_URL, parseJson } from './format';
 import { rewardIconLabel } from './rewardIcons';
+import { t } from './i18n.svelte';
 import type {
   EventKind,
   RewardInput,
@@ -139,6 +140,13 @@ export async function loadSnapshot(): Promise<Snapshot> {
 
 export async function saveStream(input: StreamInput): Promise<number> {
   const db = await getDb();
+  const guardUniqueStart = <T>(query: Promise<T>): Promise<T> =>
+    query.catch((err) => {
+      if (/UNIQUE constraint failed:\s*streams\.starts_at/i.test(String(err))) {
+        throw new Error(t('Стрим на цей час уже є.'));
+      }
+      throw err;
+    });
 
   // Усі жетони й нагороди — однакові віхи (stream_rewards) з власним часом перегляду.
   const milestones = input.rewards.flatMap((reward, index) => {
@@ -165,18 +173,22 @@ export async function saveStream(input: StreamInput): Promise<number> {
 
   let id = input.id;
   if (id) {
-    await db.execute(
-      `UPDATE streams
-       SET starts_at = $1, ends_at = $2, watch_minutes = $3, custom_url = $4, note = $5,
-           participant_urls = $6
-       WHERE id = $7`,
-      [input.starts_at, input.ends_at ?? null, duration, input.custom_url, input.note, input.participant_urls ?? '', id],
+    await guardUniqueStart(
+      db.execute(
+        `UPDATE streams
+         SET starts_at = $1, ends_at = $2, watch_minutes = $3, custom_url = $4, note = $5,
+             participant_urls = $6
+         WHERE id = $7`,
+        [input.starts_at, input.ends_at ?? null, duration, input.custom_url, input.note, input.participant_urls ?? '', id],
+      ),
     );
   } else {
-    const result = await db.execute(
-      `INSERT INTO streams (starts_at, ends_at, watch_minutes, custom_url, note, participant_urls)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [input.starts_at, input.ends_at ?? null, duration, input.custom_url, input.note, input.participant_urls ?? ''],
+    const result = await guardUniqueStart(
+      db.execute(
+        `INSERT INTO streams (starts_at, ends_at, watch_minutes, custom_url, note, participant_urls)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [input.starts_at, input.ends_at ?? null, duration, input.custom_url, input.note, input.participant_urls ?? ''],
+      ),
     );
     id = result.lastInsertId ?? 0;
   }

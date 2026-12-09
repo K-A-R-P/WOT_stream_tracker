@@ -196,6 +196,25 @@ pub async fn resolve_drops_stream() -> Result<Option<String>, String> {
     Ok(None)
 }
 
+/// Діагностика: чи відповідає Twitch GQL і чи можна знайти Drops-стрим.
+#[tauri::command]
+pub async fn twitch_api_status() -> Result<String, String> {
+    match resolve_drops_stream().await {
+        Ok(Some(url)) => {
+            crate::logging::info("twitch api: ok, live drops stream found");
+            Ok(url)
+        }
+        Ok(None) => {
+            crate::logging::info("twitch api: ok, no live drops stream");
+            Ok(String::new())
+        }
+        Err(e) => {
+            crate::logging::error(&format!("twitch api error: {e}"));
+            Err(e)
+        }
+    }
+}
+
 /// Перевіряє, які з посилань учасників зараз у ефірі.
 #[tauri::command]
 pub async fn check_participants_online(

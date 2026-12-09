@@ -69,6 +69,7 @@ const EN: Record<string, string> = {
   'Нагорода доступна': 'Reward available',
   'Стрим оновлено.': 'Stream updated.',
   'Стрим додано.': 'Stream added.',
+  'Стрим на цей час уже є.': 'A stream already exists at this time.',
   'Час перегляду': 'Watch time',
 
   // Одиниці
@@ -203,6 +204,9 @@ const EN: Record<string, string> = {
   'Відкрити папку бекапів': 'Open backups folder',
   'Резервну копію збережено.': 'Backup saved.',
   'Перевірити оновлення': 'Check for updates',
+  'Перевірити Twitch API': 'Check Twitch API',
+  'Twitch API: OK': 'Twitch API: OK',
+  'Twitch API: помилка': 'Twitch API: error',
   'Доступне оновлення': 'Update available',
   'Ви використовуєте останню версію': 'You are up to date',
   'Встановити': 'Install',

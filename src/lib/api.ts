@@ -32,6 +32,7 @@ export const api = {
   openLogsDir: () => invoke<void>('open_logs_dir'),
   openBackupsDir: () => invoke<void>('open_backups_dir'),
   backupDbPath: () => invoke<string>('backup_db_path'),
+  twitchStatus: () => invoke<string>('twitch_api_status'),
   checkUpdate: () => invoke<UpdateInfo | null>('check_update'),
   installUpdate: () => invoke<void>('install_update'),
   enableAutostart: () => enable(),

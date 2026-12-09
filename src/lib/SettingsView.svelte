@@ -132,6 +132,23 @@
     }
   }
 
+  let twitchStatusText = $state('');
+  let twitchBusy = $state(false);
+
+  async function checkTwitch() {
+    twitchBusy = true;
+    try {
+      const url = await api.twitchStatus();
+      twitchStatusText = url
+        ? `${t('Twitch API: OK')} · ${url}`
+        : t('Twitch API: OK');
+    } catch (err) {
+      twitchStatusText = `${t('Twitch API: помилка')}: ${err instanceof Error ? err.message : String(err)}`;
+    } finally {
+      twitchBusy = false;
+    }
+  }
+
   async function installUpdate() {
     updateBusy = true;
     message = t('Оновлення встановлюється…');
@@ -232,6 +249,14 @@
           <Icon name="warning" size={13} /> {urlError}
         </div>
       {/if}
+      <div class="service-actions">
+        <button class="btn ghost" type="button" disabled={twitchBusy} onclick={() => void checkTwitch()}>
+          <Icon name="bolt" size={14} /> {twitchBusy ? t('Перевірка…') : t('Перевірити Twitch API')}
+        </button>
+        {#if twitchStatusText}
+          <div class="update-notes">{twitchStatusText}</div>
+        {/if}
+      </div>
       <div class="row" style="margin-top: 16px">
         <button class="btn primary" type="button" onclick={saveUrls} disabled={busy}>
           <Icon name="save" size={15} />
