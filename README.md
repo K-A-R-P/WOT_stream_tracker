@@ -5,7 +5,7 @@
 **Розклад стримів і Drops для World of Tanks — завжди під рукою.**
 
 ![Tauri](https://img.shields.io/badge/Tauri%202-gray?style=for-the-badge&logo=tauri&logoColor=%2324C8D8)
-![Svelte](https://img.shields.io/badge/Svelte-5-ff3e00?style=for-the-badge)
+![Svelte]([https://img.shields.io/badge/Svelte-5-ff3e00?style=for-the-badge](https://img.shields.io/badge/Svelte-5-%23FF3E00?style=for-the-badge&logo=svelte&logoColor=%23FF3E00))
 ![SQLite](https://img.shields.io/badge/SQLite-3-003b57?style=for-the-badge)
 ![Windows](https://img.shields.io/badge/Windows-10%2F11-0078d6?style=for-the-badge)
 
